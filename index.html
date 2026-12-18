@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Awards du Dîner de Noël</title>
+<meta name="claude:search" content="Application de notation pour une soirée de Noël : les jurés notent chaque convive sur plusieurs critères de 1 à 5 depuis leur téléphone, sans voir les notes des autres. Un espace maître de cérémonie protégé par code suit l'avancement, gère les jeux et les jeux de départage en cas d'égalité, et pilote à distance un écran de révélation projeté qui dévoile le podium de chaque jeu, puis le gagnant de la soirée sur fond bleu. Style vert sapin, rouge et or, comme une cérémonie de remise de prix.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* ====== RÉGLAGE : collez ici l'URL de votre Application Web Google (finit par /exec) ======
+   Laissée vide, l'app tourne en MODE DÉMO (données stockées sur cet appareil uniquement). */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzqqI3OAy59FWkB-6hvB82JvPK1aZWML8ARseHA1qFc7x2MQPwa1uRfnsuq5vXUFVkd/exec';
+</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f5ef,#0b1712);--card:light-dark(#fff,#13241c);--ink:light-dark(#13221b,#eef3ee);--mute:light-dark(#5d6b63,#9fb3a7);--line:light-dark(#e2e0d6,#24392e);--pine:#0f4a37;--pine2:#0a2f23;--red:#c8102e;--gold:#d9a830;--ok:light-dark(#1d7a4e,#5fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{min-height:48px;padding:0 20px;border-radius:999px;background:var(--red);color:#fff;font-weight:600}
+.btn.alt{background:transparent;color:inherit;border:1.5px solid var(--line)}
+.btn[disabled]{opacity:.45;cursor:default}
+input[type=text],input[type=password],input[type=search],select{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 18px}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pine2);color:#f3efe2;position:relative;overflow:hidden}
+header .wrap{padding-block:26px 30px;display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header h1{font-size:clamp(32px,6vw,50px)}
+header h1 em{font-style:normal;color:var(--gold)}
+header p{margin:6px 0 0;color:#c9d6cc}
+header svg{position:absolute;right:-20px;top:-10px;opacity:.18;pointer-events:none}
+.demo{background:var(--gold);color:#241a00;font-size:14px;padding:8px 18px;text-align:center}
+</style>
+<header>
+  <svg width="260" height="200" viewBox="0 0 260 200" aria-hidden="true"><g fill="#d9a830"><path d="M130 10l14 30 33 4-24 22 6 32-29-16-29 16 6-32-24-22 33-4z"/><circle cx="40" cy="150" r="10"/><circle cx="220" cy="140" r="7"/><circle cx="80" cy="60" r="5"/></g></svg>
+  <div class="wrap">
+    <div><h1>Les Awards du <em>Dîner de Noël</em></h1><p id="sous-titre">Espace jury</p></div>
+  </div>
+</header>
+<div id="demo" class="demo" hidden></div>
+
+<style>
+main{padding-block:24px 60px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.login{max-width:460px;margin:0 auto;display:grid;gap:16px}
+.login h2{font-size:30px}
+.noms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.noms button{min-height:56px;border-radius:14px;border:1.5px solid var(--line);font-weight:600;background:var(--bg)}
+.noms button[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:#fff}
+.err{color:var(--red);font-weight:600;min-height:1.5em;margin:0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.bar b{font-size:18px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
+.chips button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);font-weight:600;background:var(--card)}
+.chips button[aria-pressed=true]{background:var(--pine);color:#fff;border-color:var(--pine)}
+.jeu-head h2{font-size:clamp(28px,5vw,40px)}
+.crit{margin:6px 0 12px;color:var(--mute)}
+.prog{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-weight:600}
+.track{flex:1;height:10px;border-radius:9px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--ok);border-radius:9px;transition:width .4s}
+.liste{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.liste button{width:100%;min-height:64px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);text-align:left}
+.liste button b{font-weight:600}
+.liste .fait{border-color:var(--ok)}
+.liste .fait span{color:var(--ok);font-weight:700}
+.liste button[disabled]{opacity:.5;cursor:default}
+.vide{padding:30px;text-align:center;color:var(--mute)}
+</style>
+<main class="wrap" id="app"><p class="muted">Chargement…</p></main>
+
+<style>
+.voile{position:fixed;inset:0;background:rgba(5,15,10,.6);display:flex;align-items:end;justify-content:center;z-index:20}
+.feuille{background:var(--card);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 20px 26px}
+@media(min-width:700px){.voile{align-items:center}.feuille{border-radius:22px}}
+.feuille h3{font-size:30px}
+.critere{padding:14px 0;border-bottom:1px solid var(--line)}
+.critere p{margin:0 0 8px;font-weight:600}
+.pucks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pucks button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;font-size:18px;background:var(--bg)}
+.pucks button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0}
+.total b{font-family:"DM Serif Display",serif;font-size:36px;font-weight:400}
+.actions{display:flex;gap:10px;flex-wrap:wrap}.actions .btn{flex:1}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--pine);color:#fff;padding:12px 20px;border-radius:999px;font-weight:600;z-index:40;max-width:90vw;text-align:center}
+</style>
+<div id="couche"></div>
+
+<style>
+.onglets{display:flex;gap:6px;overflow-x:auto;border-bottom:1.5px solid var(--line);margin-bottom:20px}
+.onglets button{flex:none;min-height:46px;padding:0 16px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1.5px}
+.onglets button[aria-pressed=true]{color:var(--ink);border-color:var(--red)}
+.grille{display:grid;gap:16px}
+.carte{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.carte h3{font-size:26px}
+.ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.badge.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.badge.off{background:var(--line);color:var(--mute)}
+.jr{display:grid;grid-template-columns:8em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin-top:8px;font-size:15px}
+.jr span:last-child{text-align:right;font-weight:600}
+.manque{margin:12px 0 0;font-size:14px;color:var(--mute)}
+.petit{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);font-weight:600;font-size:14px}
+.petit.rouge{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--mute)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.form{display:grid;gap:10px}.crits{display:grid;gap:8px}
+.crits div{display:flex;gap:8px}.crits input{flex:1}
+</style>
+
+<style>
+.ecran{position:relative;container-type:size;background:radial-gradient(ellipse at 50% 30%,#14563f,#06201a 72%);color:#f6f1e1;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center}
+.ecran.plein{position:fixed;inset:0;z-index:50;cursor:pointer}
+.ecran canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ecran .in{padding:4cqmin;display:flex;flex-direction:column;align-items:center;animation:monte .8s cubic-bezier(.2,.8,.2,1)}
+.ecran .eti{font-size:3.4cqmin;color:var(--gold);font-weight:600;margin:0}
+.ecran h2{font-size:min(12cqmin,9cqw);margin:2cqmin 0}
+.ecran .sous{font-size:3.6cqmin;color:#c9d6cc;margin:0}
+.ecran .place{font-family:"DM Serif Display",serif;font-size:8cqmin;color:var(--gold);margin:0}
+.ecran .nom{font-family:"DM Serif Display",serif;font-size:min(18cqmin,12cqw);line-height:1;margin:3cqmin 0}
+.ecran .score{font-size:4.2cqmin;color:#c9d6cc;margin:0}
+.ecran .suspense{font-size:24cqmin;line-height:.7;animation:pulse 1s infinite}
+.ecran .podium{display:flex;align-items:end;gap:2cqw;width:80cqw;margin-top:4cqmin}
+.ecran .podium div{flex:1;background:rgba(255,255,255,.08);border-top:.7cqmin solid var(--gold);border-radius:1.6cqmin 1.6cqmin 0 0;padding:2.4cqmin 1cqmin;display:grid;align-content:start;gap:.8cqmin}
+.ecran .podium span{font-size:3.2cqmin;color:var(--gold);font-weight:600}
+.ecran .podium b{font-family:"DM Serif Display",serif;font-weight:400;font-size:5.6cqmin;line-height:1.05}
+.ecran .podium i{font-style:normal;font-size:3cqmin;color:#c9d6cc}
+.ecran .etoile{width:16cqmin;height:16cqmin;fill:var(--gold);animation:pulse 3s infinite}
+.ecran .astuce{position:absolute;bottom:2.5cqmin;left:0;right:0;font-size:2.3cqmin;opacity:.55}
+body.mode-ecran>:not(.ecran):not(script):not(style){display:none!important}
+@keyframes monte{from{opacity:0;transform:translateY(5cqmin) scale(.94)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{opacity:.35}}
+.ecran.bleu{--gold:#f2c94c;background:radial-gradient(ellipse at 50% 30%,var(--eco-bleu,#17496F),var(--eco-encre,#0E3150) 55%,#061a30 88%)}
+.ecran .dep{font-size:2.8cqmin;color:#c9d6cc;margin-top:1.4cqmin}
+.egal{border:2px solid var(--red);border-radius:14px;padding:14px 16px;margin-top:12px;background:color-mix(in srgb,var(--red) 7%,transparent)}
+.egal b{color:var(--red)}
+textarea{width:100%;min-height:80px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font:inherit;font-size:16px;color:inherit}
+.apercu{aspect-ratio:16/9;border-radius:14px;margin:4px 0 6px}
+.etapes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.etapes button{width:100%;min-height:46px;text-align:left;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);display:flex;justify-content:space-between;gap:10px}
+.etapes button[aria-current=step]{background:var(--pine);border-color:var(--pine);color:#fff}
+.etapes button.passe{opacity:.55}
+.pilote{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.pilote .btn{min-height:64px;font-size:18px}
+.lien{word-break:break-all;font-weight:600}
+</style>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cle=v=>String(v??'').trim().toUpperCase().replace(/\s+/g,' ');
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('fr-FR');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const app=$('#app'),couche=$('#couche');
+let appel;
+
+/* ---------- Connexion au backend (réel ou démo) ---------- */
+async function backendReel(req){
+  const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(req)});
+  const d=await r.json();
+  if(!d.ok)throw new Error(d.erreur||'Erreur');
+  return d;
+}
+function fauxSheets(){
+  const K='awards-demo';let data=store.get(K)||{};const save=()=>store.set(K,data);
+  const feuille=n=>{const self={
+    getDataRange:()=>({getValues:()=>JSON.parse(JSON.stringify(data[n].length?data[n]:[['']]))}),
+    appendRow:r=>{data[n].push(r.map(x=>x instanceof Date?x.toISOString():x));save()},
+    getRange:(r,c,nr,nc)=>({setValues:v=>{for(let i=0;i<nr;i++){const L=data[n][r-1+i]=data[n][r-1+i]||[];for(let j=0;j<nc;j++)L[c-1+j]=v[i][j] instanceof Date?v[i][j].toISOString():v[i][j]}save()},setFontWeight(){return this}}),
+    deleteRow:i=>{data[n].splice(i-1,1);save()},setFrozenRows(){}};return self};
+  return {recharger:()=>{data=store.get(K)||{}},SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>data[n]?feuille(n):null,insertSheet:n=>{data[n]=[];save();return feuille(n)}})},vide:()=>!data['Paramètres'],code:()=>(data['Paramètres']||[])[1]?.[1]};
+}
+async function backendDemo(){
+  const src=await (await fetch('backend/Code.js')).text();
+  const f=fauxSheets();
+  const mod=new Function('SpreadsheetApp','LockService','ContentService',src+'\n;return {traiter,installer};')(f.SpreadsheetApp,{getScriptLock:()=>({waitLock(){},releaseLock(){}})},null);
+  if(f.vide())mod.installer();
+  const d=$('#demo');d.hidden=false;
+  d.textContent='Mode démo : tout reste sur cet appareil (ouvrez les 3 pages dans des onglets du même navigateur). Code maître de cérémonie : '+f.code()+' · PIN des jurés : espace MC, onglet Jurés.';
+  return async req=>{await new Promise(r=>setTimeout(r,120));f.recharger();const d=mod.traiter(JSON.parse(JSON.stringify(req)));return JSON.parse(JSON.stringify(d))};
+}
+
+let toastT;
+function toast(t){let e=$('.toast');if(!e){e=document.createElement('div');e.className='toast';e.setAttribute('role','status');document.body.append(e)}e.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>e.remove(),2600)}
+
+/* =================== ESPACE JURY =================== */
+const J={init:null,jure:null,pin:null,notes:[],jeu:null,q:''};
+
+async function jury(){
+  $('#sous-titre').textContent='Espace jury';
+  try{J.init=await appel({action:'init'})}catch(e){app.innerHTML=`<div class="panel"><p class="err">${esc(e.message)}</p><p>Vérifiez la connexion puis rechargez la page.</p></div>`;return}
+  const s=store.get('awards-jure');
+  if(s){try{const d=await appel({action:'connexion',jure:s.jure,pin:s.pin});Object.assign(J,{jure:d.jure,pin:s.pin,notes:d.notes});return vueJury()}catch(e){store.del('awards-jure')}}
+  vueLogin();
+}
+
+function vueLogin(){
+  let choisi=null;
+  app.innerHTML=`<div class="panel login">
+    <h2>Qui êtes-vous ?</h2>
+    <div class="noms">${J.init.jures.map(n=>`<button type="button" data-n="${esc(n)}" aria-pressed="false">${esc(n)}</button>`).join('')}</div>
+    <label>Votre code PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn" id="go">Entrer</button></div>`;
+  app.querySelectorAll('.noms button').forEach(b=>b.onclick=()=>{choisi=b.dataset.n;app.querySelectorAll('.noms button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#pin').focus()});
+  const go=async()=>{
+    if(!choisi)return $('#err').textContent='Choisissez votre prénom.';
+    const pin=$('#pin').value.trim();$('#go').disabled=true;$('#err').textContent='';
+    try{const d=await appel({action:'connexion',jure:choisi,pin});Object.assign(J,{jure:d.jure,pin,notes:d.notes});store.set('awards-jure',{jure:d.jure,pin});vueJury()}
+    catch(e){$('#err').textContent=e.message;$('#go').disabled=false}
+  };
+  $('#go').onclick=go;$('#pin').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+const noteDe=(jeu,c)=>J.notes.find(n=>n.jeu===jeu&&cle(n.convive)===cle(c));
+
+function vueJury(){
+  const jeux=J.init.jeux;
+  if(!jeux.find(j=>j.id===J.jeu))J.jeu=jeux[0]?.id||null;
+  const jeu=jeux.find(j=>j.id===J.jeu);
+  const pool=jeu&&jeu.candidats&&jeu.candidats.length?J.init.convives.filter(c=>jeu.candidats.some(x=>cle(x)===cle(c.nom))):J.init.convives;
+  const autres=pool.filter(c=>cle(c.nom)!==cle(J.jure));
+  const faits=jeu?autres.filter(c=>noteDe(jeu.id,c.nom)).length:0;
+  const q=cle(J.q);
+  app.innerHTML=`<div class="bar"><span>Juré : <b>${esc(J.jure)}</b></span><button class="petit" id="sortir">Changer de juré</button></div>
+  ${!jeux.length?`<div class="panel vide">Aucun jeu n'est ouvert aux votes pour le moment. Patientez, la page se met à jour toute seule.</div>`:`
+  <nav class="chips" aria-label="Jeux">${jeux.map(j=>`<button data-j="${esc(j.id)}" aria-pressed="${j.id===J.jeu}">${j.parent?'⚖ ':''}${esc(j.nom)}</button>`).join('')}</nav>
+  <div class="jeu-head"><h2>${esc(jeu.nom)}</h2>${jeu.parent?`<p class="crit" style="margin-bottom:0"><b>Jeu de départage</b> entre ${jeu.candidats.map(esc).join(', ')}</p>`:''}${jeu.regles?`<p class="crit" style="margin-bottom:0">Règles : ${esc(jeu.regles)}</p>`:''}<p class="crit">${jeu.criteres.map(esc).join(' · ')} — chaque critère de 1 à 5</p>
+  <div class="prog"><span>${faits} / ${autres.length} notés</span><div class="track"><i style="width:${autres.length?faits/autres.length*100:0}%"></i></div></div></div>
+  <input type="search" id="q" placeholder="Rechercher un convive" value="${esc(J.q)}" aria-label="Rechercher un convive">
+  <ul class="liste">${pool.filter(c=>!q||cle(c.nom).includes(q)).map(c=>{
+    const moi=cle(c.nom)===cle(J.jure),n=noteDe(jeu.id,c.nom);
+    return `<li><button data-c="${esc(c.nom)}" class="${n?'fait':''}" ${moi?'disabled':''}><b>${esc(c.nom)}</b><span>${moi?'Vous':n?'✓ '+n.notes.reduce((a,b)=>a+b,0)+'/'+5*n.notes.length:'À noter'}</span></button></li>`}).join('')}</ul>`}`;
+  $('#sortir').onclick=()=>{store.del('awards-jure');Object.assign(J,{jure:null,pin:null,notes:[]});vueLogin()};
+  app.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{J.jeu=b.dataset.j;vueJury()});
+  const qi=$('#q');if(qi)qi.oninput=()=>{J.q=qi.value;const p=qi.selectionStart;vueJury();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
+  app.querySelectorAll('.liste button:not([disabled])').forEach(b=>b.onclick=()=>feuilleNote(jeu,b.dataset.c));
+}
+
+function feuilleNote(jeu,convive){
+  const ex=noteDe(jeu.id,convive);const v=ex?ex.notes.slice():jeu.criteres.map(()=>0);
+  couche.innerHTML=`<div class="voile" role="dialog" aria-modal="true" aria-labelledby="fn"><div class="feuille">
+    <p class="muted" style="margin:0">${esc(jeu.nom)}</p><h3 id="fn">${esc(convive)}</h3>
+    ${jeu.criteres.map((c,i)=>`<div class="critere"><p>${esc(c)}</p><div class="pucks" role="group" aria-label="${esc(c)}">${[1,2,3,4,5].map(x=>`<button data-i="${i}" data-v="${x}" aria-pressed="${v[i]===x}">${x}</button>`).join('')}</div></div>`).join('')}
+    <div class="total"><span>Total</span><b id="tot"></b></div>
+    <p class="err" id="ferr" role="alert"></p>
+    <div class="actions"><button class="btn alt" id="annul">Annuler</button><button class="btn" id="val">${ex?'Modifier la note':'Valider la note'}</button></div></div></div>`;
+  const maj=()=>{$('#tot').textContent=v.reduce((a,b)=>a+b,0)+' / '+5*v.length;$('#val').disabled=v.some(x=>!x)};maj();
+  couche.querySelectorAll('.pucks button').forEach(b=>b.onclick=()=>{v[b.dataset.i]=+b.dataset.v;couche.querySelectorAll(`.pucks button[data-i="${b.dataset.i}"]`).forEach(x=>x.setAttribute('aria-pressed',x===b));maj()});
+  const fermer=()=>{couche.innerHTML='';document.removeEventListener('keydown',k)};
+  const k=e=>{if(e.key==='Escape')fermer()};document.addEventListener('keydown',k);
+  $('#annul').onclick=fermer;couche.querySelector('.voile').onclick=e=>{if(e.target.classList.contains('voile'))fermer()};
+  couche.querySelector('.pucks button').focus();
+  $('#val').onclick=async()=>{
+    $('#val').disabled=true;$('#ferr').textContent='';
+    try{const d=await appel({action:'noter',jure:J.jure,pin:J.pin,jeu:jeu.id,convive,notes:v});J.notes=d.notes;fermer();vueJury();toast('Note enregistrée pour '+convive)}
+    catch(e){$('#ferr').textContent=e.message;$('#val').disabled=false;if(/clos|existe plus/.test(e.message))rafraichirJury()}
+  };
+}
+
+async function rafraichirJury(){
+  if(!J.jure||couche.innerHTML||location.hash==='#mc')return;
+  try{const d=await appel({action:'init'});const avant=JSON.stringify(J.init);J.init=d;if(JSON.stringify(d)!==avant&&document.activeElement?.id!=='q')vueJury()}catch(e){}
+}
+
+/* =================== MAÎTRE DE CÉRÉMONIE =================== */
+const M={code:null,etat:null,onglet:'suivi',edit:null};
+
+async function mc(){
+  $('#sous-titre').textContent='Espace maître de cérémonie';
+  const c=store.get('awards-mc');
+  if(c){try{M.code=c;M.etat=await appel({action:'mc_etat',code:c});return vueMC()}catch(e){store.del('awards-mc')}}
+  app.innerHTML=`<div class="panel login"><h2>Maître de cérémonie</h2><p class="muted" style="margin:0">Cet espace affiche toutes les notes. Ne le projetez pas avant la révélation.</p>
+    <label>Code maître de cérémonie<input id="code" type="password" inputmode="numeric" autocomplete="off"></label>
+    <p class="err" id="err" role="alert"></p><button class="btn" id="go">Entrer</button>
+    <a href="#" class="muted">← Retour à l'espace jury</a></div>`;
+  const go=async()=>{const code=$('#code').value.trim();$('#go').disabled=true;
+    try{M.etat=await appel({action:'mc_etat',code});M.code=code;store.set('awards-mc',code);vueMC()}catch(e){$('#err').textContent=e.message;$('#go').disabled=false}};
+  $('#go').onclick=go;$('#code').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+async function actionMC(req){
+  try{M.etat=await appel({...req,code:M.code});vueMC();return true}catch(e){toast(e.message);return false}
+}
+
+function vueMC(){
+  const O=[['suivi','Suivi des notes'],['reveal','Révélation'],['jeux','Jeux'],['jures','Jurés']];
+  app.innerHTML=`<div class="bar"><span class="muted">Mise à jour automatique toutes les 15 s</span><button class="petit" id="out">Se déconnecter</button></div>
+  <nav class="onglets">${O.map(([k,l])=>`<button data-o="${k}" aria-pressed="${M.onglet===k}">${l}</button>`).join('')}</nav><div id="corps"></div>`;
+  $('#out').onclick=()=>{store.del('awards-mc');M.code=null;mc()};
+  app.querySelectorAll('.onglets button').forEach(b=>b.onclick=()=>{M.onglet=b.dataset.o;M.edit=null;vueMC()});
+  ({suivi:ongletSuivi,jeux:ongletJeux,reveal:ongletReveal,jures:ongletJures})[M.onglet]();
+}
+
+function ongletSuivi(){
+  const {jeux,jures,resultats,convives}=M.etat;
+  const nbConv=n=>convives.filter(c=>cle(c.nom)!==cle(n)).length;
+  $('#corps').innerHTML=!jeux.length?`<div class="carte vide">Aucun jeu. Créez-en un dans l'onglet Jeux.</div>`:`<div class="grille">${jeux.map(j=>{
+    const R=resultats[j.id]||[];
+    const parJure=jures.map(x=>({nom:x.nom,n:R.filter(r=>r.jures.some(y=>cle(y)===cle(x.nom))).length}));
+    const inc=R.filter(r=>r.nb<r.attendu);
+    return `<div class="carte"><div class="ligne"><h3>${j.parent?'⚖ ':''}${esc(j.nom)}</h3><span><span class="badge ${j.ouvert?'on':'off'}">${j.ouvert?'Votes ouverts':'Votes clos'}</span> <button class="petit" data-t="${esc(j.id)}">${j.ouvert?'Clore les votes':'Rouvrir'}</button></span></div>
+      ${j.parent?`<p class="muted" style="margin:6px 0 0">Départage de « ${esc(nomJeu(j.parent))} » entre ${j.candidats.map(esc).join(', ')}</p>`:''}
+      <p class="muted" style="margin:6px 0 4px">${R.length} convive${R.length>1?'s':''} noté${R.length>1?'s':''} · ${R.length-inc.length} complet${R.length-inc.length>1?'s':''}</p>
+      ${parJure.map(p=>`<div class="jr"><span>${esc(p.nom)}</span><div class="track"><i style="width:${R.length?p.n/R.length*100:0}%"></i></div><span>${p.n}</span></div>`).join('')}
+      ${inc.length?`<p class="manque"><b>Notes manquantes :</b> ${inc.map(r=>esc(r.convive)+' ('+jures.filter(x=>cle(x.nom)!==cle(r.convive)&&!r.jures.some(y=>cle(y)===cle(x.nom))).map(x=>esc(x.nom)).join(', ')+')').join(' · ')}</p>`:''}
+      ${blocEgalites(j.id)}
+      <details><summary>Classement provisoire (ne pas projeter)</summary>${tableau(j,R)}</details></div>`}).join('')}
+      <div class="carte" style="border:2px solid #17496F"><h3>★ Classement de la soirée</h3><p class="muted" style="margin:6px 0 0">Pour la grande révélation : cumul des scores de chaque jeu, ramenés sur 20 (les jeux de départage ne comptent pas).</p>
+      ${blocEgalites('GLOBAL')}<details><summary>Classement provisoire (ne pas projeter)</summary>${tableau({id:'GLOBAL',criteres:[]},resultats.GLOBAL||[])}</details></div></div>
+      <p class="muted">La barre de chaque juré compare ses notes au nombre de convives déjà notés par au moins un juré.</p>`;
+  $('#corps').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const j=jeux.find(x=>x.id===b.dataset.t);actionMC({action:'mc_jeu_modifier',id:j.id,ouvert:!j.ouvert})});
+  brancherEgalites($('#corps'));
+}
+
+const sc=(v,max,u)=>max?`${fmt(v)} / ${max}`:`${fmt(v)} ${u||'pts'}`;
+function tableau(j,R){
+  if(!R.length)return '<p class="muted">Pas encore de note.</p>';
+  const g=j.id==='GLOBAL';
+  return `<div class="scroll"><table><thead><tr><th>Rang</th><th>Convive</th><th class="n">${g?'Points':'Moyenne'}</th>${g?'<th class="n">Jeux</th>':j.criteres.map(c=>`<th class="n">${esc(c)}</th>`).join('')+'<th class="n">Jurés</th>'}</tr></thead><tbody>
+  ${R.map(r=>`<tr><td>${r.rang}${R.filter(x=>x.rang===r.rang).length>1?' ex æquo':''}</td><td>${esc(r.convive)}${r.departage?`<br><small class="muted">départagé : ${esc(r.departage)}${r.scoreDepartage!=null?' ('+fmt(r.scoreDepartage)+'/'+r.maxDepartage+')':''}</small>`:''}</td><td class="n"><b>${sc(r.moyenne,r.max,r.unite)}</b></td>${g?`<td class="n">${r.nbJeux}</td>`:r.parCritere.map(x=>`<td class="n">${fmt(x)}</td>`).join('')+`<td class="n">${r.nb}/${r.attendu}</td>`}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- Égalités : création d'un jeu de départage ---------- */
+const nomJeu=id=>id==='GLOBAL'?'La grande révélation':(M.etat.jeux.find(j=>j.id===id)||{}).nom||'';
+function blocEgalites(id){
+  const E=(M.etat.egalites||{})[id]||[];
+  return E.map(e=>`<div class="egal" data-p="${esc(id)}" data-r="${e.rang}"><p style="margin:0"><b>Égalité à la ${e.rang===1?'1re':e.rang+'e'} place</b> entre ${e.noms.map(esc).join(', ')} (${fmt(e.score)}${id==='GLOBAL'?' pts':' de moyenne'}). La révélation de ce jeu est bloquée : choisissez un jeu pour les départager.</p>
+    <div class="actions" style="margin-top:10px;flex:none"><button class="petit rouge fdep">Créer le jeu de départage</button></div></div>`).join('');
+}
+function brancherEgalites(root){
+  root.querySelectorAll('.fdep').forEach(b=>b.onclick=()=>{
+    const box=b.closest('.egal'),id=box.dataset.p,rang=+box.dataset.r;
+    box.innerHTML=`<div class="form"><p style="margin:0"><b>Nouveau jeu de départage</b> — seuls les ex æquo pourront être notés.</p>
+      <input type="text" class="dnom" value="${esc('Départage — '+nomJeu(id))}" aria-label="Nom du jeu de départage">
+      <textarea class="dreg" placeholder="Règles du jeu (ex. 30 secondes de défilé, le public applaudit…)" aria-label="Règles du jeu"></textarea>
+      <div class="crits">${['Performance'].map((x,i)=>`<div><input type="text" class="cr" value="${esc(x)}" placeholder="Critère ${i+1}" aria-label="Critère ${i+1}"></div>`).join('')}</div>
+      <div class="actions"><button class="petit ajout2" type="button">+ Critère</button><button class="btn dgo">Créer et ouvrir les votes</button></div></div>`;
+    box.querySelector('.ajout2').onclick=()=>{const c=box.querySelector('.crits');if(c.children.length>=6)return;c.insertAdjacentHTML('beforeend',`<div><input type="text" class="cr" placeholder="Critère ${c.children.length+1}" aria-label="Critère"></div>`)};
+    box.querySelector('.dgo').onclick=async()=>{const crit=[...box.querySelectorAll('.cr')].map(i=>i.value.trim()).filter(Boolean);
+      if(await actionMC({action:'mc_departage',parent:id,rang,nom:box.querySelector('.dnom').value,regles:box.querySelector('.dreg').value,criteres:crit}))toast('Jeu de départage créé : les jurés le voient déjà')};
+  });
+}
+
+function ongletJeux(){
+  const {jeux,resultats}=M.etat;
+  const champs=(c,fixe)=>c.map((x,i)=>`<div><input type="text" class="cr" value="${esc(x)}" placeholder="Critère ${i+1}" aria-label="Critère ${i+1}">${fixe?'':'<button class="petit rouge suppr" type="button" aria-label="Retirer ce critère">✕</button>'}</div>`).join('');
+  $('#corps').innerHTML=`<div class="grille">
+    <div class="carte"><h3>Nouveau jeu</h3><div class="form" id="nouv" style="margin-top:12px">
+      <input type="text" id="nnom" placeholder="Nom du jeu (ex. Meilleur karaoké)" aria-label="Nom du jeu">
+      <textarea id="nreg" placeholder="Règles du jeu (facultatif, affichées aux jurés et sur l'écran)" aria-label="Règles du jeu"></textarea>
+      <p class="muted" style="margin:4px 0 0">Critères, chacun noté de 1 à 5 (6 maximum)</p>
+      <div class="crits">${champs(['','','',''])}</div>
+      <div class="actions"><button class="petit ajout" type="button">+ Ajouter un critère</button><button class="btn" id="creer">Créer et ouvrir les votes</button></div></div></div>
+    ${jeux.map(j=>{const nb=(resultats[j.id]||[]).length;const ed=M.edit===j.id;
+      return `<div class="carte" data-id="${esc(j.id)}">${ed?`<div class="form"><input type="text" class="enom" value="${esc(j.nom)}" aria-label="Nom du jeu"><textarea class="ereg" aria-label="Règles du jeu" placeholder="Règles du jeu">${esc(j.regles||'')}</textarea><div class="crits">${champs(j.criteres,nb>0)}</div>
+        ${nb?'<p class="muted" style="margin:0">Des notes existent : vous pouvez renommer les critères, pas en changer le nombre.</p>':''}
+        <div class="actions">${nb?'':'<button class="petit ajout" type="button">+ Critère</button>'}<button class="btn alt annul">Annuler</button><button class="btn sauve">Enregistrer</button></div></div>`
+      :`<div class="ligne"><h3>${j.parent?'⚖ ':''}${esc(j.nom)}</h3><span class="badge ${j.ouvert?'on':'off'}">${j.ouvert?'Votes ouverts':'Votes clos'}</span></div>
+        ${j.parent?`<p class="crit" style="margin-bottom:0">Départage de « ${esc(nomJeu(j.parent))} » entre ${j.candidats.map(esc).join(', ')}</p>`:''}${j.regles?`<p class="crit" style="margin-bottom:0">Règles : ${esc(j.regles)}</p>`:''}
+        <p class="crit">${j.criteres.map(esc).join(' · ')} — ${nb} convive${nb>1?'s':''} noté${nb>1?'s':''}</p>
+        <div class="actions" style="flex:none"><button class="petit tog">${j.ouvert?'Clore les votes':'Rouvrir les votes'}</button><button class="petit mod">Modifier</button>${nb?'':'<button class="petit rouge sup">Supprimer</button>'}</div>`}</div>`}).join('')}</div>`;
+  const C=$('#corps');
+  const lireCrits=box=>[...box.querySelectorAll('.cr')].map(i=>i.value.trim()).filter(Boolean);
+  C.querySelectorAll('.crits').forEach(box=>{
+    box.addEventListener('click',e=>{if(e.target.classList.contains('suppr')&&box.children.length>1)e.target.parentElement.remove()});
+  });
+  C.querySelectorAll('.ajout').forEach(b=>b.onclick=()=>{const box=b.closest('.form').querySelector('.crits');if(box.children.length>=6)return toast('6 critères maximum');box.insertAdjacentHTML('beforeend',champs(['']));box.lastElementChild.querySelector('input').focus()});
+  $('#creer').onclick=async()=>{const nom=$('#nnom').value.trim();if(!nom)return toast('Donnez un nom au jeu');$('#creer').disabled=true;if(await actionMC({action:'mc_jeu_ajouter',nom,regles:$('#nreg').value,criteres:lireCrits($('#nouv'))}))toast('Jeu créé, les jurés le voient déjà');else $('#creer').disabled=false};
+  C.querySelectorAll('[data-id]').forEach(card=>{const id=card.dataset.id,j=jeux.find(x=>x.id===id),q=s=>card.querySelector(s);
+    if(q('.tog'))q('.tog').onclick=()=>actionMC({action:'mc_jeu_modifier',id,ouvert:!j.ouvert});
+    if(q('.mod'))q('.mod').onclick=()=>{M.edit=id;ongletJeux()};
+    if(q('.sup'))q('.sup').onclick=()=>{q('.sup').textContent='Confirmer la suppression';q('.sup').onclick=()=>actionMC({action:'mc_jeu_supprimer',id})};
+    if(q('.annul'))q('.annul').onclick=()=>{M.edit=null;ongletJeux()};
+    if(q('.sauve'))q('.sauve').onclick=async()=>{if(await actionMC({action:'mc_jeu_modifier',id,nom:q('.enom').value,regles:q('.ereg').value,criteres:lireCrits(card)})){M.edit=null;vueMC()}};
+  });
+}
+
+function ongletJures(){
+  $('#corps').innerHTML=`<div class="carte"><h3>Codes des jurés</h3><p class="muted">Donnez à chaque juré son prénom et son code PIN, en privé. Pour changer un code, modifiez l'onglet « Jurés » du Google Sheet.</p>
+  <table><thead><tr><th>Juré</th><th class="n">PIN</th></tr></thead><tbody>${M.etat.jures.map(j=>`<tr><td>${esc(j.nom)}</td><td class="n"><b>${esc(j.pin)}</b></td></tr>`).join('')}</tbody></table>
+  <p class="muted" style="margin-bottom:0">Lien à partager aux jurés (ou en QR code dans Canva) : <b>${esc(location.href.split('#')[0])}</b></p></div>`;
+}
+
+/* ---------- Rendu d'un écran de révélation (page #ecran et aperçu MC) ---------- */
+const nomPlace=r=>r===1?'1<sup>re</sup> place':r+'<sup>e</sup> place';
+const etoile='<svg class="etoile" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4l13 28 30 4-22 21 6 31-27-15-27 15 6-31L7 36l30-4z"/></svg>';
+function sceneHTML(e){
+  const ex=e.exaequo?' ex æquo':'';
+  if(e.t==='attente')return `${etoile}<p class="eti">Dîner de Noël</p><h2>Les Awards</h2><p class="sous">La révélation va bientôt commencer…</p>`;
+  if(e.t==='intro'&&e.global)return `${etoile}<p class="eti">Dîner de Noël</p><h2>La grande révélation</h2><p class="sous">Qui sera le grand gagnant de la soirée ?</p>`;
+  if(e.t==='intro')return `<p class="eti">Les Awards du Dîner de Noël</p><h2>${esc(e.jeu)}</h2><p class="sous">${e.regles?esc(e.regles):(e.criteres||[]).map(esc).join(' · ')}</p>`;
+  if(e.t==='suspense')return `<p class="place">${nomPlace(e.rang)}${ex}</p><div class="suspense" aria-label="Suspense">…</div>`;
+  if(e.t==='place')return `${e.global&&e.rang===1?'<p class="eti">Gagnant(e) de la soirée</p>':''}<p class="place">${nomPlace(e.rang)}${ex}</p><div class="nom">${e.noms.map(esc).join(' & ')}</div><p class="score">${sc(e.score,e.max,e.unite)}</p>${e.departage?`<p class="dep">après le jeu de départage</p>`:''}`;
+  if(e.t==='podium'){const P=e.places,ordre=[P[1],P[0],P[2]].filter(Boolean),h={0:42,1:34,2:27};
+    return `<p class="eti">${esc(e.jeu)}</p><h2>${e.global?'Le podium de la soirée':'Le podium'}</h2><div class="podium">${ordre.map(p=>`<div style="min-height:${h[P.indexOf(p)]}cqmin"><span>${nomPlace(p.rang)}</span><b>${p.noms.map(esc).join(' & ')}</b><i>${sc(p.score,p.max,p.unite)}</i></div>`).join('')}</div>`}
+  return '';
+}
+const libelle0=e=>e.t==='intro'?'Titre du jeu':e.t==='suspense'?`${nomPlace(e.rang).replace(/<\/?sup>/g,'')} : suspense`:e.t==='place'?`${nomPlace(e.rang).replace(/<\/?sup>/g,'')} : ${e.noms.join(' & ')}`:'Podium final';
+const libelle=libelle0;
+
+/* ---------- Page RÉVÉLATION (…/#ecran) : affichée au projecteur ou dans Canva ---------- */
+function ecran(){
+  document.body.classList.add('mode-ecran');
+  const el=document.createElement('div');el.className='ecran plein';document.body.append(el);
+  let dernier='',astuce=true;
+  const peindre=e=>{el.classList.toggle('bleu',!!e.global);el.innerHTML=`<canvas></canvas><div class="in">${sceneHTML(e)}</div>${astuce?'<p class="astuce">Cliquez pour passer en plein écran</p>':''}`;if(e.t==='place'&&e.rang===1)confettis(el.querySelector('canvas'))};
+  peindre({t:'attente'});
+  el.onclick=()=>{try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(x){}astuce=false;el.querySelector('.astuce')?.remove()};
+  const tic=async()=>{try{const d=await appel({action:'ecran'});const k=JSON.stringify(d.ecran);if(k!==dernier){dernier=k;peindre(d.ecran)}}catch(x){}};
+  tic();setInterval(tic,1500);
+}
+
+/* ---------- Régie de la révélation (espace MC) ---------- */
+function ongletReveal(){
+  const {jeux,resultats,regie}=M.etat;
+  const lien=location.href.split('#')[0]+'#ecran';
+  const jeu=regie.jeu==='GLOBAL'?{id:'GLOBAL',nom:'La grande révélation',criteres:[],global:true}:jeux.find(j=>j.id===regie.jeu);
+  const E=regie.etapes||[],i=regie.etape;
+  const cur=jeu&&i>=0&&E[i]?{...E[i],jeu:jeu.nom,criteres:jeu.criteres,regles:jeu.regles,global:!!jeu.global}:{t:'attente'};
+  M.sel=M.sel||regie.jeu||jeux[0]?.id;
+  $('#corps').innerHTML=`<div class="grille">
+   <div class="carte form"><h3>1. L'écran de révélation</h3>
+    <p class="muted" style="margin:0">Ouvrez ce lien sur l'ordinateur relié au projecteur, ou intégrez-le dans Canva. Il affiche uniquement ce que vous déclenchez ici.</p>
+    <p class="lien" style="margin:0">${esc(lien)}</p>
+    <div class="actions" style="flex:none"><a class="petit" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="#ecran" target="_blank" rel="noopener">Ouvrir l'écran</a><button class="petit" id="copier">Copier le lien</button></div></div>
+   <div class="carte form"><h3>2. Choisir le jeu</h3>
+    <select id="rj" aria-label="Jeu à révéler">${jeux.map(j=>`<option value="${esc(j.id)}" ${j.id===M.sel?'selected':''}>${j.parent?'⚖ ':''}${esc(j.nom)} — ${(resultats[j.id]||[]).length} noté(s)${j.ouvert?' · votes ouverts':''}${(M.etat.egalites[j.id]||[]).length?' · ÉGALITÉ':''}</option>`).join('')}<option value="GLOBAL" ${M.sel==='GLOBAL'?'selected':''}>★ La grande révélation — gagnant de la soirée${(M.etat.egalites.GLOBAL||[]).length?' · ÉGALITÉ':''}</option></select>
+    <p class="muted" style="margin:0">Ordre conseillé : chaque jeu (ex. Tenue, puis Secret Santa), puis la grande révélation sur fond bleu Ecobank. Préparer un jeu ferme ses votes.</p>
+    ${blocEgalites(M.sel)}
+    <button class="btn" id="lancer" ${(M.etat.egalites[M.sel]||[]).length?'disabled':''}>${(M.etat.egalites[M.sel]||[]).length?'Égalité à départager d\'abord':'Préparer sur l\'écran'}</button></div>
+   <div class="carte form"><div class="ligne"><h3>3. Piloter</h3><span class="badge on">${jeu?esc(jeu.nom):'Écran d\'attente'}</span></div>
+    <div class="ecran apercu ${cur.global?'bleu':''}" aria-label="Aperçu de l'écran"><div class="in">${sceneHTML(cur)}</div></div>
+    <p class="muted" style="margin:0">Ce que la salle voit en ce moment. Flèches du clavier ← → aussi possibles.</p>
+    <div class="pilote"><button class="btn alt" id="prec" ${jeu&&i>=0?'':'disabled'}>◀ Retour</button><button class="btn" id="suiv" ${jeu&&i<E.length-1?'':'disabled'}>${!jeu?'Préparez un jeu':i<0?'Afficher le titre':i>=E.length-1?'Terminé':'Révéler : '+esc(libelle(E[i+1]))}</button></div>
+    ${jeu?`<ol class="etapes">${E.map((e,k)=>`<li><button data-k="${k}" ${k===i?'aria-current="step"':''} class="${k<i?'passe':''}"><span>${esc(libelle(e))}</span><span>${e.t==='place'?sc(e.score,e.max,e.unite):''}</span></button></li>`).join('')}</ol>`:''}
+    <button class="petit" id="attente">Revenir à l'écran d'attente</button></div></div>`;
+  const go=req=>actionMC({action:'mc_regie',...req});
+  $('#copier').onclick=async()=>{try{await navigator.clipboard.writeText(lien);toast('Lien copié')}catch(x){toast('Copie impossible : sélectionnez le lien')}};
+  $('#rj').onchange=()=>{M.sel=$('#rj').value;ongletReveal()};
+  brancherEgalites($('#corps'));
+  $('#lancer').onclick=()=>go({op:'lancer',jeu:$('#rj').value}).then(ok=>ok&&toast('Prêt sur l\'écran'));
+  $('#suiv').onclick=()=>go({op:'aller',etape:i+1});
+  $('#prec').onclick=()=>go({op:'aller',etape:i-1});
+  $('#attente').onclick=()=>go({op:'attente'});
+  $('#corps').querySelectorAll('.etapes button').forEach(b=>b.onclick=()=>go({op:'aller',etape:+b.dataset.k}));
+}
+addEventListener('keydown',e=>{if(location.hash!=='#mc'||M.onglet!=='reveal'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('#suiv')?.click()}if(e.key==='ArrowLeft'){e.preventDefault();$('#prec')?.click()}});
+
+function confettis(cv){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const ctx=cv.getContext('2d'),W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight;
+  const col=['#d9a830','#c8102e','#f6f1e1','#3fae7a'];
+  const P=Array.from({length:180},()=>({x:Math.random()*W,y:-20-Math.random()*H*.6,v:2+Math.random()*4,a:Math.random()*6,s:5+Math.random()*7,c:col[Math.random()*4|0],w:(Math.random()-.5)*.2}));
+  let t=0;(function f(){if(!cv.isConnected||t++>360)return;ctx.clearRect(0,0,W,H);
+    for(const p of P){p.y+=p.v;p.a+=p.w;p.x+=Math.sin(p.a)*1.5;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle=p.c;ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);ctx.restore()}
+    requestAnimationFrame(f)})();
+}
+
+/* ---------- Routage ---------- */
+async function route(){couche.innerHTML='';if(location.hash==='#ecran')return ecran();if(location.hash==='#mc')await mc();else await jury()}
+(async()=>{
+  try{appel=API_URL?backendReel:await backendDemo()}catch(e){app.innerHTML=`<div class="panel"><p class="err">Impossible de démarrer : ${esc(e.message)}</p></div>`;return}
+  addEventListener('hashchange',()=>{if(document.body.classList.contains('mode-ecran')||location.hash==='#ecran')location.reload();else route()});
+  await route();
+  if(location.hash==='#ecran')return;
+  setInterval(()=>{if(document.hidden)return;
+    if(location.hash==='#mc'){if(M.code&&M.onglet==='suivi'&&!document.querySelector('.egal .form')&&!document.activeElement?.closest('details'))appel({action:'mc_etat',code:M.code}).then(d=>{M.etat=d;if(M.onglet==='suivi'){const o=[...document.querySelectorAll('details')].map(x=>x.open);ongletSuivi();document.querySelectorAll('details').forEach((x,i)=>x.open=!!o[i])}}).catch(()=>{})}
+    else rafraichirJury()},15000);
+  addEventListener('focus',()=>{if(location.hash!=='#mc')rafraichirJury()});
+})();
+}
+</script>
+<footer class="wrap" style="padding-bottom:30px;display:flex;gap:18px;flex-wrap:wrap"><a href="#" class="muted" style="font-size:14px">Page jury</a><a href="#mc" class="muted" style="font-size:14px">Espace maître de cérémonie</a><a href="#ecran" class="muted" style="font-size:14px">Écran de révélation</a></footer>
+</body>
+</html>
