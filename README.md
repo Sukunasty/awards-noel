@@ -1,9 +1,8 @@
 # Awards du Dîner de Noël
 
-**Liens en ligne**
-- Jurés : https://sukunasty.github.io/awards-noel/
-- Maître de cérémonie : https://sukunasty.github.io/awards-noel/#mc
-- Écran de révélation (Canva / projecteur) : https://sukunasty.github.io/awards-noel/#ecran
+**Un seul lien : https://sukunasty.github.io/awards-noel/**
+
+L'accueil propose trois entrées : **Jury**, **Maître de cérémonie** (code requis) et **Écran de révélation** (à ouvrir sur l'ordinateur relié à l'écran de la salle, bouton « Plein écran »).
 
 Les codes (PIN des jurés, code MC) se trouvent dans le Google Sheet « Awards Noël » (onglets Jurés et Paramètres).
 

@@ -119,7 +119,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 
 <style>
 .ecran{position:relative;container-type:size;background:radial-gradient(ellipse at 50% 30%,#14563f,#06201a 72%);color:#f6f1e1;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center}
-.ecran.plein{position:fixed;inset:0;z-index:50;cursor:pointer}
+.ecran.plein{position:fixed;inset:0;z-index:50}
 .ecran canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ecran .in{padding:4cqmin;display:flex;flex-direction:column;align-items:center;animation:monte .8s cubic-bezier(.2,.8,.2,1)}
 .ecran .eti{font-size:3.4cqmin;color:var(--gold);font-weight:600;margin:0}
@@ -144,6 +144,16 @@ body.mode-ecran>:not(.ecran):not(script):not(style){display:none!important}
 .egal{border:2px solid var(--red);border-radius:14px;padding:14px 16px;margin-top:12px;background:color-mix(in srgb,var(--red) 7%,transparent)}
 .egal b{color:var(--red)}
 textarea{width:100%;min-height:80px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font:inherit;font-size:16px;color:inherit}
+.entrees{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.entree{display:grid;gap:10px;align-content:start;padding:26px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);text-decoration:none;color:inherit;min-height:200px;transition:transform .15s,border-color .15s}
+.entree:hover,.entree:focus-visible{transform:translateY(-3px);border-color:var(--gold)}
+.entree .ic{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:var(--pine);color:#fff}
+.entree .ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.entree h2{font-size:30px}.entree p{margin:0;color:var(--mute)}
+.entree.rouge .ic{background:var(--red)}.entree.bleu .ic{background:#17496F}
+.ecran .pleinbtn{position:absolute;top:2.5cqmin;right:2.5cqmin;z-index:2;font:600 2.2cqmin Inter,sans-serif;color:#f6f1e1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:1cqmin 2.2cqmin;cursor:pointer}
+.ecran .retour{position:absolute;top:2.5cqmin;left:2.5cqmin;z-index:2;font:600 2.2cqmin Inter,sans-serif;color:#f6f1e1;opacity:.6;text-decoration:none}
+.ecran:fullscreen .pleinbtn,.ecran:fullscreen .retour{display:none}
 .apercu{aspect-ratio:16/9;border-radius:14px;margin:4px 0 6px}
 .etapes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .etapes button{width:100%;min-height:46px;text-align:left;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);display:flex;justify-content:space-between;gap:10px}
@@ -269,7 +279,7 @@ function feuilleNote(jeu,convive){
 }
 
 async function rafraichirJury(){
-  if(!J.jure||couche.innerHTML||location.hash==='#mc')return;
+  if(!J.jure||couche.innerHTML||location.hash!=='#jury')return;
   try{const d=await appel({action:'init'});const avant=JSON.stringify(J.init);J.init=d;if(JSON.stringify(d)!==avant&&document.activeElement?.id!=='q')vueJury()}catch(e){}
 }
 
@@ -283,7 +293,7 @@ async function mc(){
   app.innerHTML=`<div class="panel login"><h2>Maître de cérémonie</h2><p class="muted" style="margin:0">Cet espace affiche toutes les notes. Ne le projetez pas avant la révélation.</p>
     <label>Code maître de cérémonie<input id="code" type="password" inputmode="numeric" autocomplete="off"></label>
     <p class="err" id="err" role="alert"></p><button class="btn" id="go">Entrer</button>
-    <a href="#" class="muted">← Retour à l'espace jury</a></div>`;
+    <a href="#" class="muted">← Retour à l'accueil</a></div>`;
   const go=async()=>{const code=$('#code').value.trim();$('#go').disabled=true;
     try{M.etat=await appel({action:'mc_etat',code});M.code=code;store.set('awards-mc',code);vueMC()}catch(e){$('#err').textContent=e.message;$('#go').disabled=false}};
   $('#go').onclick=go;$('#code').onkeydown=e=>{if(e.key==='Enter')go()};
@@ -389,7 +399,7 @@ function ongletJeux(){
 function ongletJures(){
   $('#corps').innerHTML=`<div class="carte"><h3>Codes des jurés</h3><p class="muted">Donnez à chaque juré son prénom et son code PIN, en privé. Pour changer un code, modifiez l'onglet « Jurés » du Google Sheet.</p>
   <table><thead><tr><th>Juré</th><th class="n">PIN</th></tr></thead><tbody>${M.etat.jures.map(j=>`<tr><td>${esc(j.nom)}</td><td class="n"><b>${esc(j.pin)}</b></td></tr>`).join('')}</tbody></table>
-  <p class="muted" style="margin-bottom:0">Lien à partager aux jurés (ou en QR code dans Canva) : <b>${esc(location.href.split('#')[0])}</b></p></div>`;
+  <p class="muted" style="margin-bottom:0">Lien unique à partager (les jurés choisissent l'entrée « Jury ») : <b>${esc(location.href.split('#')[0])}</b></p></div>`;
 }
 
 /* ---------- Rendu d'un écran de révélation (page #ecran et aperçu MC) ---------- */
@@ -409,14 +419,14 @@ function sceneHTML(e){
 const libelle0=e=>e.t==='intro'?'Titre du jeu':e.t==='suspense'?`${nomPlace(e.rang).replace(/<\/?sup>/g,'')} : suspense`:e.t==='place'?`${nomPlace(e.rang).replace(/<\/?sup>/g,'')} : ${e.noms.join(' & ')}`:'Podium final';
 const libelle=libelle0;
 
-/* ---------- Page RÉVÉLATION (…/#ecran) : affichée au projecteur ou dans Canva ---------- */
+/* ---------- Page RÉVÉLATION (…/#ecran) : affichée en plein écran sur l'écran de la salle ---------- */
 function ecran(){
   document.body.classList.add('mode-ecran');
   const el=document.createElement('div');el.className='ecran plein';document.body.append(el);
-  let dernier='',astuce=true;
-  const peindre=e=>{el.classList.toggle('bleu',!!e.global);el.innerHTML=`<canvas></canvas><div class="in">${sceneHTML(e)}</div>${astuce?'<p class="astuce">Cliquez pour passer en plein écran</p>':''}`;if(e.t==='place'&&e.rang===1)confettis(el.querySelector('canvas'))};
+  let dernier='';
+  const peindre=e=>{el.classList.toggle('bleu',!!e.global);el.innerHTML=`<canvas></canvas><a class="retour" href="#">← Accueil</a><button class="pleinbtn" type="button">⛶ Plein écran</button><div class="in">${sceneHTML(e)}</div>`;if(e.t==='place'&&e.rang===1)confettis(el.querySelector('canvas'))};
   peindre({t:'attente'});
-  el.onclick=()=>{try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(x){}astuce=false;el.querySelector('.astuce')?.remove()};
+  el.onclick=ev=>{if(ev.target.closest('.pleinbtn')){try{el.requestFullscreen?.().catch(()=>{})}catch(x){}}};
   const tic=async()=>{try{const d=await appel({action:'ecran'});const k=JSON.stringify(d.ecran);if(k!==dernier){dernier=k;peindre(d.ecran)}}catch(x){}};
   tic();setInterval(tic,1500);
 }
@@ -431,7 +441,7 @@ function ongletReveal(){
   M.sel=M.sel||regie.jeu||jeux[0]?.id;
   $('#corps').innerHTML=`<div class="grille">
    <div class="carte form"><h3>1. L'écran de révélation</h3>
-    <p class="muted" style="margin:0">Ouvrez ce lien sur l'ordinateur relié au projecteur, ou intégrez-le dans Canva. Il affiche uniquement ce que vous déclenchez ici.</p>
+    <p class="muted" style="margin:0">Sur l'ordinateur relié à l'écran de la salle : ouvrez le lien, choisissez « Écran de révélation », puis « Plein écran ». Il affiche uniquement ce que vous déclenchez ici.</p>
     <p class="lien" style="margin:0">${esc(lien)}</p>
     <div class="actions" style="flex:none"><a class="petit" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="#ecran" target="_blank" rel="noopener">Ouvrir l'écran</a><button class="petit" id="copier">Copier le lien</button></div></div>
    <div class="carte form"><h3>2. Choisir le jeu</h3>
@@ -469,7 +479,14 @@ function confettis(cv){
 }
 
 /* ---------- Routage ---------- */
-async function route(){couche.innerHTML='';if(location.hash==='#ecran')return ecran();if(location.hash==='#mc')await mc();else await jury()}
+function accueil(){
+  $('#sous-titre').textContent='Choisissez votre entrée';
+  const E=[['#jury','','Jury','Les 4 jurés notent chaque convive depuis leur téléphone, avec leur prénom et leur code PIN.','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],
+    ['#mc','rouge','Maître de cérémonie','Synthèse des notes, gestion des jeux et des départages, pilotage de la révélation. Code requis.','<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9z"/>'],
+    ['#ecran','bleu','Écran de révélation','À ouvrir sur l\'ordinateur relié à l\'écran ou au projecteur, en plein écran.','<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>']];
+  app.innerHTML=`<div class="entrees">${E.map(([h,c,t,d,i])=>`<a class="entree ${c}" href="${h}"><span class="ic"><svg viewBox="0 0 24 24">${i}</svg></span><h2>${t}</h2><p>${d}</p></a>`).join('')}</div>`;
+}
+async function route(){couche.innerHTML='';const h=location.hash;const f=document.querySelector('footer');if(f)f.hidden=!['#jury','#mc'].includes(h);if(h==='#ecran')return ecran();if(h==='#mc')return mc();if(h==='#jury')return jury();accueil()}
 (async()=>{
   try{appel=API_URL?backendReel:await backendDemo()}catch(e){app.innerHTML=`<div class="panel"><p class="err">Impossible de démarrer : ${esc(e.message)}</p></div>`;return}
   addEventListener('hashchange',()=>{if(document.body.classList.contains('mode-ecran')||location.hash==='#ecran')location.reload();else route()});
@@ -477,11 +494,11 @@ async function route(){couche.innerHTML='';if(location.hash==='#ecran')return ec
   if(location.hash==='#ecran')return;
   setInterval(()=>{if(document.hidden)return;
     if(location.hash==='#mc'){if(M.code&&M.onglet==='suivi'&&!document.querySelector('.egal .form')&&!document.activeElement?.closest('details'))appel({action:'mc_etat',code:M.code}).then(d=>{M.etat=d;if(M.onglet==='suivi'){const o=[...document.querySelectorAll('details')].map(x=>x.open);ongletSuivi();document.querySelectorAll('details').forEach((x,i)=>x.open=!!o[i])}}).catch(()=>{})}
-    else rafraichirJury()},15000);
-  addEventListener('focus',()=>{if(location.hash!=='#mc')rafraichirJury()});
+    else if(location.hash==='#jury')rafraichirJury()},15000);
+  addEventListener('focus',()=>{if(location.hash==='#jury')rafraichirJury()});
 })();
 }
 </script>
-<footer class="wrap" style="padding-bottom:30px;display:flex;gap:18px;flex-wrap:wrap"><a href="#" class="muted" style="font-size:14px">Page jury</a><a href="#mc" class="muted" style="font-size:14px">Espace maître de cérémonie</a><a href="#ecran" class="muted" style="font-size:14px">Écran de révélation</a></footer>
+<footer class="wrap" style="padding-bottom:30px;display:flex;gap:18px;flex-wrap:wrap"><a href="#" class="muted" style="font-size:14px">← Accueil</a></footer>
 </body>
 </html>
