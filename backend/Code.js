@@ -16,7 +16,7 @@ var JEUX_INITIAUX = [
 ];
 var NOTE_MIN = 1, NOTE_MAX = 5, CRITERES_MAX = 6;
 
-/* ---------- Installation (à lancer une fois depuis l'éditeur) ---------- */
+// ---------- Installation (à lancer une fois depuis l'éditeur) ----------
 
 function installer() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -41,7 +41,7 @@ function installer() {
   return 'Installation terminée. Les codes sont dans les onglets Paramètres et Jurés.';
 }
 
-/* ---------- Point d'entrée web ---------- */
+// ---------- Point d'entrée web ----------
 
 function doPost(e) {
   var sortie;
@@ -80,7 +80,7 @@ function traiter(req) {
   throw new Error('Action inconnue');
 }
 
-/* ---------- Lecture ---------- */
+// ---------- Lecture ----------
 
 function onglet_(nom) {
   var s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom);
@@ -123,7 +123,7 @@ function notes_() {
 }
 function sansLigne_(j) { return { id: j.id, nom: j.nom, criteres: j.criteres, ouvert: j.ouvert, parent: j.parent, candidats: j.candidats, regles: j.regles }; }
 
-/* ---------- Jurés ---------- */
+// ---------- Jurés ----------
 
 function init_() {
   var jures = jures_().map(function (j) { return j.nom; });
@@ -171,7 +171,7 @@ function noter_(req) {
   return { ok: true, notes: notesDe_(jure) };
 }
 
-/* ---------- Maître de cérémonie ---------- */
+// ---------- Maître de cérémonie ----------
 
 function verifMC_(code) {
   var p = lignes_(ONGLETS.PARAM).filter(function (r) { return cle_(r[0]) === 'CODE_MC'; })[0];
@@ -306,7 +306,7 @@ function departage_(req) {
   return jeuAjouter_({ nom: txt_(req.nom) || ('Départage — ' + parentNom), criteres: crit.length ? crit : ['Performance'], regles: req.regles, parent: parent, candidats: eg.noms });
 }
 
-/* ---------- Révélation synchronisée ---------- */
+// ---------- Révélation synchronisée ----------
 
 function param_(cle) {
   var r = lignes_(ONGLETS.PARAM).filter(function (r) { return cle_(r[0]) === cle; })[0];

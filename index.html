@@ -161,6 +161,10 @@ textarea{width:100%;min-height:80px;padding:10px 14px;border-radius:12px;border:
 .prog-mc .pt{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--line);font-size:14px}
 .prog-mc li.fait .pt{background:var(--ok);color:#fff}.prog-mc li.cur .pt{background:var(--red);color:#fff}
 .prog-mc .nm{flex:1}
+.prog-mc li{padding:0}.prog-mc .pick{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;min-height:52px;cursor:pointer;border-radius:14px}
+.prog-mc .pick:focus-visible{outline:3px solid var(--red);outline-offset:2px}.prog-mc li:not(.cur):hover{border-color:var(--mute)}
+.prog-mc .tag{font-size:12px;font-weight:600;color:var(--mute)}.prog-mc li.fait{opacity:.7}
+.crit-l{display:grid;gap:8px}.crit-r{display:flex;gap:8px;align-items:center}.crit-r input{flex:1}.crit-r .x{flex:none;width:44px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
 .lienbtn{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:14px;min-height:36px;padding:0 6px;cursor:pointer}
 .lienbtn.rouge{color:var(--red)}.lienbtn[disabled]{opacity:.35;cursor:default}
 .action{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:22px 20px;display:grid;gap:14px}
@@ -202,6 +206,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cle=v=>String(v??'').trim().toUpperCase().replace(/\s+/g,' ');
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('fr-FR');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+// Nouvelle partie : on vide une fois les données gardées sur chaque appareil
+const CACHE_V='2026-12-19';
+try{if(localStorage.getItem('awards-v')!==CACHE_V){Object.keys(localStorage).filter(k=>k.startsWith('awards-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('awards-v',CACHE_V)}}catch(e){}
 const app=$('#app'),couche=$('#couche');
 let appel;
 
@@ -322,7 +329,7 @@ async function rafraichirJury(){
 }
 
 /* =================== MAÎTRE DE CÉRÉMONIE (mode cérémonie guidé) =================== */
-const M={code:null,etat:null,choix:null,occupe:false,envoi:Promise.resolve()};
+const M={code:null,etat:null,choix:undefined,occupe:false,envoi:Promise.resolve()};
 
 async function mc(){
   $('#sous-titre').textContent='Maître de cérémonie';
@@ -356,15 +363,26 @@ function programme(){
 }
 function courant(){
   const P=programme(),R=M.etat.regie;
-  if(R.jeu&&R.etape>=0&&!(R.faits||[]).includes(R.jeu)){const p=P.find(x=>x.id===R.jeu);if(p)return p}
-  if(M.choix){const p=P.find(x=>x.id===M.choix&&!x.fait);if(p)return p}
+  if(M.choix===undefined)M.choix=store.get('awards-choix');
+  if(M.choix){const p=P.find(x=>x.id===M.choix);if(p)return p}
+  if(R.jeu&&R.etape>=0){const p=P.find(x=>x.id===R.jeu);if(p)return p}
+  const dep=P.find(p=>!p.fait&&M.etat.jeux.some(j=>j.parent===p.id&&j.ouvert));if(dep)return dep;
   return P.find(x=>!x.fait)||null;
+}
+// Le maître de cérémonie choisit librement le jeu à révéler (dans n'importe quel ordre, y compris un jeu déjà révélé)
+function choisir(id){
+  const R=M.etat.regie;M.choix=id;
+  if(R.jeu&&R.jeu!==id&&R.etape>=0){ // l'écran de la salle repasse en attente
+    R.etape=-1;M.envoi=M.envoi.then(()=>appel({action:'mc_regie',op:'attente',code:M.code})).catch(e=>toast(e.message));
+  }
+  vueMC();scrollTo({top:document.getElementById('action').offsetTop-12,behavior:'smooth'});
 }
 // Ce que doit faire le maître de cérémonie maintenant
 function situation(c){
   const E=M.etat,R=E.regie;
   if(!c)return{t:'fin'};
   if(R.jeu===c.id&&R.etape>=0)return{t:'revele'};
+  if(c.fait)return{t:'refaire'};
   const tb=E.jeux.find(j=>j.parent===c.id&&j.ouvert);
   if(tb)return{t:'departage',tb};
   const eg=(E.egalites||{})[c.id]||[];
@@ -376,18 +394,19 @@ function situation(c){
 
 function vueMC(){
   if(!M.etat)return;
+  if(M.choix!==undefined)store.set('awards-choix',M.choix||null);
   const P=programme(),c=courant(),S=situation(c),R=M.etat.regie;
-  const enCours=S.t==='revele';
   app.innerHTML=`<div class="mc">
-  <ol class="prog-mc" aria-label="Programme de la soirée">${P.map(p=>`<li class="${p.fait?'fait':c&&p.id===c.id?'cur':''}">
-     <span class="pt">${p.fait?'✓':c&&p.id===c.id?'●':''}</span><span class="nm">${esc(p.nom)}</span>
-     ${!p.fait&&c&&p.id!==c.id&&!enCours?`<button class="lienbtn" data-choix="${esc(p.id)}">Faire maintenant</button>`:''}</li>`).join('')}</ol>
+  <p class="aide" style="margin:0 0 8px">Touchez un jeu pour le révéler, dans l'ordre que vous voulez.</p>
+  <ol class="prog-mc" aria-label="Programme de la soirée">${P.map(p=>{const cu=c&&p.id===c.id;return `<li class="${cu?'cur':p.fait?'fait':''}">
+     <button class="pick" data-choix="${esc(p.id)}" ${cu?'aria-current="true"':''}><span class="pt">${cu?'●':p.fait?'✓':''}</span><span class="nm">${esc(p.nom)}</span>
+     <span class="tag">${cu?'en cours':p.fait?'révélé':'à faire'}</span></button></li>`}).join('')}</ol>
   <section class="action" id="action">${blocAction(c,S)}</section>
   ${prepHTML()}
   <p class="muted" style="text-align:center;font-size:14px;margin-top:18px"><button class="lienbtn" id="out">Se déconnecter</button></p></div>`;
   brancherAction(c,S);
-  app.querySelectorAll('[data-choix]').forEach(b=>b.onclick=()=>{M.choix=b.dataset.choix;vueMC()});
-  $('#out').onclick=()=>{store.del('awards-mc');M.code=null;M.etat=null;mc()};
+  app.querySelectorAll('[data-choix]').forEach(b=>b.onclick=()=>{if(!c||b.dataset.choix!==c.id)choisir(b.dataset.choix)});
+  $('#out').onclick=()=>{store.del('awards-mc');store.del('awards-choix');M.choix=undefined;M.code=null;M.etat=null;mc()};
   brancherPrep();
 }
 
@@ -401,6 +420,9 @@ const dire=t=>`<p class="dire"><span>À dire au micro</span>« ${t} »</p>`;
 
 function blocAction(c,S){
   if(S.t==='fin')return `<h2>🎉 Cérémonie terminée</h2><p>Tous les jeux et la grande révélation ont été révélés. Merci et bonne fin de soirée !</p>`;
+  if(S.t==='refaire')return `<p class="etat">Déjà révélé</p><h2>${esc(c.nom.replace('★ ',''))}</h2>
+    <p class="aide">Ce jeu a déjà été révélé. Vous pouvez rejouer sa révélation sur l'écran, ou toucher un autre jeu dans la liste.</p>
+    <button class="gros ${c.global?'bleu':''}" id="b-fin">↺ Révéler à nouveau</button>`;
   if(S.t==='votes')return `<p class="etat">Jeu en cours · les jurés notent</p><h2>${esc(c.nom)}</h2>
     ${dire(`Chers jurés, à vos téléphones : notez les participants de « ${esc(c.nom)} » !`)}
     ${statsVotes(c.id)}
@@ -426,7 +448,7 @@ function blocAction(c,S){
   // révélation
   const R=M.etat.regie,E=R.etapes||[],i=R.etape,e=E[i],suiv=E[i+1];
   const cur=e?{...e,jeu:R.info.nom,criteres:R.info.criteres,regles:R.info.regles,global:R.info.global}:{t:'attente'};
-  const P=programme(),idx=P.findIndex(p=>p.id===c.id),apres=P.slice(idx+1).find(p=>!p.fait);
+  const P=programme(),apres=P.find(p=>!p.fait&&p.id!==c.id);
   const lb=suiv?(suiv.t==='intro'?'Afficher le titre':suiv.t==='suspense'?`Suspense : ${placeTxt(suiv.rang)}`:suiv.t==='place'?`Montrer la ${placeTxt(suiv.rang)}`:'Afficher le podium'):null;
   const phrase=!e?'':e.t==='intro'?`Place aux résultats de « ${R.info.nom} » !`:e.t==='suspense'?`Et à la ${placeTxt(e.rang)}… roulement de tambour…`:e.t==='place'?`${e.noms.join(' et ')} ! Un grand bravo !`:'Applaudissons notre podium !';
   return `<p class="etat">Révélation en cours · étape ${i+1} sur ${E.length}</p><h2>${esc(R.info.nom||c.nom)}</h2>
@@ -455,7 +477,7 @@ function brancherAction(c,S){
     if(S.t==='votes'||S.t==='departage'){ // confirmation en 2 temps, sans fenêtre
       if(!btn.dataset.ok){btn.dataset.ok=1;btn.classList.add('confirme');btn.innerHTML='Sûr ? Les jurés ne pourront plus noter · Appuyez encore';clearTimeout(confirmT);confirmT=setTimeout(()=>{if(btn.isConnected){delete btn.dataset.ok;btn.classList.remove('confirme');btn.innerHTML=S.t==='votes'?'🔒 Fin des votes → résultats':'🔒 Fin du départage → résultats'}},5000);return}
     }
-    M.choix=null;actionMC({action:'mc_regie',op:'lancer',jeu:c.id},btn);
+    M.choix=c.id;actionMC({action:'mc_regie',op:'lancer',jeu:c.id},btn);
   };
   if(b('b-dep'))b('b-dep').onclick=()=>actionMC({action:'mc_departage',parent:c.id,rang:S.eg.rang,regles:(b('defi')?.value||'').trim(),criteres:['Performance']},b('b-dep')).then(ok=>ok&&toast('Départage ouvert : les jurés le voient déjà'));
   if(b('b-suiv'))b('b-suiv').onclick=()=>aller(M.etat.regie.etape+1);
@@ -481,7 +503,8 @@ function prepHTML(){
     <h3>Les jeux, dans l'ordre de la soirée</h3>
     <ol class="liste-jeux">${jeux.map(j=>{const nb=(E.resultats[j.id]||[]).length;return `<li><b>${esc(j.nom)}</b><span class="muted"> · ${j.criteres.map(esc).join(', ')}</span>${nb?'':` <button class="lienbtn rouge" data-sup="${esc(j.id)}">Supprimer</button>`}</li>`}).join('')}</ol>
     <div class="form"><input type="text" id="nnom" placeholder="Nom du nouveau jeu (ex. Meilleur karaoké)" aria-label="Nom du nouveau jeu">
-     <input type="text" id="ncrit" placeholder="Critères séparés par des virgules (ex. Voix, Ambiance)" aria-label="Critères">
+     <div class="crit-l" id="crits"></div>
+     <button class="btn alt" id="b-crit" type="button">+ Ajouter un critère</button>
      <button class="btn" id="b-ajout">+ Ajouter ce jeu</button></div>
     <h3>Codes des jurés</h3><table><tbody>${E.jures.map(j=>`<tr><td>${esc(j.nom)}</td><td class="n"><b>${esc(j.pin)}</b></td></tr>`).join('')}</tbody></table>
     <p class="muted">Pour les changer : onglet « Jurés » du Google Sheet.</p>
@@ -496,8 +519,15 @@ function brancherPrep(){
   const d=app.querySelector('details.prep');if(!d)return;
   d.open=!!M.prepOuvert;d.ontoggle=()=>{M.prepOuvert=d.open};
   app.querySelectorAll('[data-sup]').forEach(b=>b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer la suppression';return}actionMC({action:'mc_jeu_supprimer',id:b.dataset.sup},b)});
+  M.crits=M.crits||['',''];
+  const box=$('#crits'),dessin=()=>{box.innerHTML=M.crits.map((v,i)=>`<div class="crit-r"><input type="text" data-ci="${i}" value="${esc(v)}" placeholder="Critère ${i+1}${i===0?' (ex. Voix)':i===1?' (ex. Ambiance)':''}" aria-label="Critère ${i+1}">${M.crits.length>1?`<button class="x" type="button" data-cx="${i}" aria-label="Retirer le critère ${i+1}">×</button>`:''}</div>`).join('');
+    box.querySelectorAll('[data-ci]').forEach(x=>x.oninput=()=>{M.crits[+x.dataset.ci]=x.value});
+    box.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{M.crits.splice(+x.dataset.cx,1);dessin()});
+    $('#b-crit').hidden=M.crits.length>=6};
+  dessin();
+  $('#b-crit').onclick=()=>{M.crits.push('');dessin();box.querySelector(`[data-ci="${M.crits.length-1}"]`).focus()};
   $('#b-ajout').onclick=()=>{const nom=$('#nnom').value.trim();if(!nom)return toast('Donnez un nom au jeu');
-    const crit=$('#ncrit').value.split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+    const crit=M.crits.map(x=>x.trim()).filter(Boolean);M.crits=null;
     actionMC({action:'mc_jeu_ajouter',nom,criteres:crit.length?crit:['Note globale']},$('#b-ajout')).then(ok=>ok&&toast('Jeu ajouté : les jurés le voient déjà'))};
   const raz=$('#b-raz');raz.onclick=()=>{if(!raz.dataset.ok){raz.dataset.ok=1;raz.textContent='Sûr ? Toutes les notes seront effacées · Appuyez encore';raz.classList.add('confirme');return}
     M.choix=null;actionMC({action:'mc_effacer_repetition'},raz).then(ok=>ok&&toast('Tout est remis à zéro'))};
