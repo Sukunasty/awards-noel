@@ -208,9 +208,16 @@ const J={init:null,jure:null,pin:null,notes:[],jeu:null,q:''};
 
 async function jury(){
   $('#sous-titre').textContent='Espace jury';
-  try{J.init=await appel({action:'init'})}catch(e){app.innerHTML=`<div class="panel"><p class="err">${esc(e.message)}</p><p>Vérifiez la connexion puis rechargez la page.</p></div>`;return}
-  const s=store.get('awards-jure');
-  if(s){try{const d=await appel({action:'connexion',jure:s.jure,pin:s.pin});Object.assign(J,{jure:d.jure,pin:s.pin,notes:d.notes});return vueJury()}catch(e){store.del('awards-jure')}}
+  app.innerHTML='<p class="muted">Chargement…</p>';
+  const cache=store.get('awards-init'),s=store.get('awards-jure');
+  const frais=(J.pre||appel({action:'init'})).then(d=>{store.set('awards-init',d);return d});J.pre=null;
+  // Affichage immédiat depuis le cache, rafraîchi en arrière-plan
+  if(cache&&!s){J.init=cache;vueLogin();frais.then(d=>{J.init=d;if(!J.jure&&location.hash==='#jury'&&!document.querySelector('.noms [aria-pressed="true"]')&&JSON.stringify(d.jures)!==JSON.stringify(cache.jures))vueLogin()}).catch(()=>{});return}
+  const cx=s?appel({action:'connexion',jure:s.jure,pin:s.pin}).catch(()=>null):Promise.resolve(null);
+  try{J.init=await frais}catch(e){if(cache)J.init=cache;else{app.innerHTML=`<div class="panel"><p class="err">${esc(e.message)}</p><p>Vérifiez la connexion puis rechargez la page.</p></div>`;return}}
+  const d=await cx;
+  if(d){Object.assign(J,{jure:d.jure,pin:s.pin,notes:d.notes});return vueJury()}
+  if(s)store.del('awards-jure');
   vueLogin();
 }
 
@@ -225,9 +232,9 @@ function vueLogin(){
   app.querySelectorAll('.noms button').forEach(b=>b.onclick=()=>{choisi=b.dataset.n;app.querySelectorAll('.noms button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#pin').focus()});
   const go=async()=>{
     if(!choisi)return $('#err').textContent='Choisissez votre prénom.';
-    const pin=$('#pin').value.trim();$('#go').disabled=true;$('#err').textContent='';
+    const pin=$('#pin').value.trim();$('#go').disabled=true;$('#go').textContent='Vérification…';$('#err').textContent='';
     try{const d=await appel({action:'connexion',jure:choisi,pin});Object.assign(J,{jure:d.jure,pin,notes:d.notes});store.set('awards-jure',{jure:d.jure,pin});vueJury()}
-    catch(e){$('#err').textContent=e.message;$('#go').disabled=false}
+    catch(e){$('#err').textContent=e.message;$('#go').disabled=false;$('#go').textContent='Entrer'}
   };
   $('#go').onclick=go;$('#pin').onkeydown=e=>{if(e.key==='Enter')go()};
 }
@@ -481,6 +488,7 @@ function confettis(cv){
 /* ---------- Routage ---------- */
 function accueil(){
   $('#sous-titre').textContent='Choisissez votre entrée';
+  if(!J.pre)J.pre=appel({action:'init'}).catch(()=>{J.pre=null;throw new Error('Connexion impossible')});
   const E=[['#jury','','Jury','Les 4 jurés notent chaque convive depuis leur téléphone, avec leur prénom et leur code PIN.','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],
     ['#mc','rouge','Maître de cérémonie','Synthèse des notes, gestion des jeux et des départages, pilotage de la révélation. Code requis.','<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9z"/>'],
     ['#ecran','bleu','Écran de révélation','À ouvrir sur l\'ordinateur relié à l\'écran ou au projecteur, en plein écran.','<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>']];
