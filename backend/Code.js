@@ -60,6 +60,7 @@ function doGet() {
 }
 
 function traiter(req) {
+  oublier_();
   var a = String(req.action || '');
   if (a === 'init') return init_();
   if (a === 'ecran') return ecran_();
@@ -74,6 +75,7 @@ function traiter(req) {
     if (a === 'mc_jeu_modifier') return avecVerrou_(function () { return jeuModifier_(req); });
     if (a === 'mc_jeu_supprimer') return avecVerrou_(function () { return jeuSupprimer_(req); });
     if (a === 'mc_departage') return avecVerrou_(function () { return departage_(req); });
+    if (a === 'mc_effacer_repetition') return avecVerrou_(function () { return effacerRepetition_(); });
   }
   throw new Error('Action inconnue');
 }
@@ -264,7 +266,9 @@ function egalites_(lignes) {
   return e;
 }
 
-function contexte_() { return { jures: jures_(), jeux: jeux_(), notes: notes_() }; }
+var CTX_ = null;
+function contexte_() { if (!CTX_) CTX_ = { jures: jures_(), jeux: jeux_(), notes: notes_() }; return CTX_; }
+function oublier_() { CTX_ = null; }
 
 function classementJeu_(id, ctx) {
   if (id === GLOBAL) return classer_(GLOBAL, resultatsGlobal_(ctx), ctx);
@@ -298,7 +302,8 @@ function departage_(req) {
   if (!parentNom) throw new Error('Jeu introuvable.');
   var eg = egalites_(classementJeu_(parent, ctx)).filter(function (e) { return e.rang === Number(req.rang); })[0];
   if (!eg) throw new Error('Cette égalité est déjà réglée.');
-  return jeuAjouter_({ nom: txt_(req.nom) || ('Départage — ' + parentNom), criteres: req.criteres, regles: req.regles, parent: parent, candidats: eg.noms });
+  var crit = (req.criteres || []).map(txt_).filter(String);
+  return jeuAjouter_({ nom: txt_(req.nom) || ('Départage — ' + parentNom), criteres: crit.length ? crit : ['Performance'], regles: req.regles, parent: parent, candidats: eg.noms });
 }
 
 /* ---------- Révélation synchronisée ---------- */
@@ -313,8 +318,10 @@ function setParam_(cle, val) {
   s.appendRow([cle, val]);
 }
 function lireRegie_() {
-  try { var o = JSON.parse(param_('REVELATION') || '{}'); return { jeu: o.jeu || '', etape: typeof o.etape === 'number' ? o.etape : -1, v: o.v || 0 }; }
-  catch (e) { return { jeu: '', etape: -1, v: 0 }; }
+  try {
+    var o = JSON.parse(param_('REVELATION') || '{}');
+    return { jeu: o.jeu || '', etape: typeof o.etape === 'number' ? o.etape : -1, v: o.v || 0, etapes: o.etapes || [], info: o.info || {}, faits: o.faits || [] };
+  } catch (e) { return { jeu: '', etape: -1, v: 0, etapes: [], info: {}, faits: [] }; }
 }
 
 // Étapes : intro, puis pour chaque place (3e → 1re) un suspense et la révélation, puis le podium.
@@ -339,24 +346,18 @@ function jeuRegie_(id, ctx) {
   if (id === GLOBAL) return { id: GLOBAL, nom: NOM_GLOBAL, criteres: [], global: true };
   return ctx.jeux.filter(function (j) { return j.id === id; })[0] || null;
 }
-function contexteRegie_() {
-  var st = lireRegie_(), ctx = contexte_();
-  var jeu = jeuRegie_(st.jeu, ctx);
-  if (!jeu) return { st: st, jeu: null, etapes: [] };
-  return { st: st, jeu: jeu, etapes: etapes_(jeu, classementJeu_(jeu.id, ctx)) };
-}
 
 function etatRegie_() {
-  var c = contexteRegie_();
-  return { jeu: c.jeu ? c.jeu.id : '', etape: c.st.etape, v: c.st.v, etapes: c.etapes };
+  var st = lireRegie_();
+  return { jeu: st.jeu, etape: st.etape, v: st.v, etapes: st.etapes, info: st.info, faits: st.faits };
 }
 
-// Page publique : ne renvoie QUE l'étape en cours (rien de ce qui n'a pas encore été révélé).
+// Page publique : ne renvoie QUE l'étape en cours (une seule lecture du Sheet).
 function ecran_() {
-  var c = contexteRegie_(), st = c.st;
-  if (!c.jeu || st.etape < 0 || !c.etapes.length) return { ok: true, v: st.v, ecran: { t: 'attente' } };
-  var i = Math.min(st.etape, c.etapes.length - 1), e = JSON.parse(JSON.stringify(c.etapes[i]));
-  e.jeu = c.jeu.nom; e.criteres = c.jeu.criteres; e.regles = c.jeu.regles || ''; e.global = !!c.jeu.global;
+  var st = lireRegie_();
+  if (!st.jeu || st.etape < 0 || !st.etapes.length) return { ok: true, v: st.v, ecran: { t: 'attente' } };
+  var e = JSON.parse(JSON.stringify(st.etapes[Math.min(st.etape, st.etapes.length - 1)]));
+  e.jeu = st.info.nom || ''; e.criteres = st.info.criteres || []; e.regles = st.info.regles || ''; e.global = !!st.info.global;
   return { ok: true, v: st.v, ecran: e };
 }
 
@@ -365,20 +366,42 @@ function regie_(req) {
   if (op === 'lancer') {
     var ctx = contexte_(), jeu = jeuRegie_(txt_(req.jeu), ctx);
     if (!jeu) throw new Error('Jeu introuvable.');
+    if (!classementJeu_(jeu.id, ctx).length) throw new Error('Aucune note pour « ' + jeu.nom + ' » : les jurés n\'ont encore rien noté. Les votes restent ouverts.');
+    if (!jeu.global) {
+      // Fin des votes : ce jeu et ses éventuels départages ouverts
+      var s = onglet_(ONGLETS.JEUX);
+      ctx.jeux.forEach(function (j) { if ((j.id === jeu.id || j.parent === jeu.id) && j.ouvert) s.getRange(j.ligne, 4, 1, 1).setValues([['NON']]); });
+      oublier_(); ctx = contexte_();
+    }
     var cl = classementJeu_(jeu.id, ctx);
-    if (!cl.length) throw new Error('Aucune note pour ce jeu.');
-    var eg = egalites_(cl);
-    if (eg.length) throw new Error('Égalité à départager avant la révélation : ' + eg.map(function (e) { return e.noms.join(' / ') + ' (' + e.rang + (e.rang === 1 ? 're' : 'e') + ' place)'; }).join(' ; ') + '.');
-    if (!jeu.global && jeu.ouvert) onglet_(ONGLETS.JEUX).getRange(jeu.ligne, 4, 1, 1).setValues([['NON']]);
-    st.jeu = jeu.id; st.etape = 0;
+    if (!cl.length) throw new Error('Aucune note pour « ' + jeu.nom + ' » : les jurés n\'ont encore rien noté.');
+    if (egalites_(cl).length) return etatMC_(); // l'égalité s'affiche côté maître de cérémonie
+    st.jeu = jeu.id; st.etape = 0; st.etapes = etapes_(jeu, cl);
+    st.info = { nom: jeu.nom, criteres: jeu.criteres, regles: jeu.regles || '', global: !!jeu.global };
   } else if (op === 'aller') {
-    var n = contexteRegie_().etapes.length;
-    st.etape = Math.max(-1, Math.min(n - 1, Number(req.etape)));
+    st.etape = Math.max(-1, Math.min(st.etapes.length - 1, Number(req.etape)));
   } else if (op === 'attente') {
+    st.etape = -1;
+  } else if (op === 'finir') {
+    if (st.jeu && st.faits.indexOf(st.jeu) < 0) st.faits.push(st.jeu);
     st.etape = -1;
   } else throw new Error('Commande inconnue');
   st.v = (st.v || 0) + 1;
   setParam_('REVELATION', JSON.stringify(st));
+  if (op === 'lancer' || op === 'finir') return etatMC_();
+  return { ok: true, regie: etatRegie_() };
+}
+
+// Après une répétition : efface les notes et les départages, rouvre les jeux, remet la révélation à zéro.
+function effacerRepetition_() {
+  var sn = onglet_(ONGLETS.NOTES), n = sn.getDataRange().getValues().length;
+  if (n > 1) sn.getRange(2, 1, n - 1, 8).setValues(Array.apply(null, Array(n - 1)).map(function () { return ['', '', '', '', '', '', '', '']; }));
+  var sj = onglet_(ONGLETS.JEUX);
+  var jeux = jeux_().slice().sort(function (a, b) { return b.ligne - a.ligne; });
+  jeux.forEach(function (j) { if (j.parent) sj.deleteRow(j.ligne); });
+  jeux_().forEach(function (j) { sj.getRange(j.ligne, 4, 1, 1).setValues([['OUI']]); });
+  setParam_('REVELATION', '{}');
+  oublier_();
   return etatMC_();
 }
 
@@ -396,6 +419,7 @@ function jeuAjouter_(req) {
   var ordre = jeux.reduce(function (m, j) { return Math.max(m, j.ordre); }, 0) + 1;
   onglet_(ONGLETS.JEUX).appendRow(['J' + new Date().getTime().toString(36).toUpperCase(), nom, crit.join(';'), 'OUI', ordre,
     txt_(req.parent), (req.candidats || []).map(txt_).filter(String).join(';'), txt_(req.regles)]);
+  oublier_();
   return etatMC_();
 }
 
@@ -414,6 +438,7 @@ function jeuModifier_(req) {
   var ouvert = req.ouvert !== undefined ? !!req.ouvert : jeu.ouvert;
   onglet_(ONGLETS.JEUX).getRange(jeu.ligne, 2, 1, 3).setValues([[nom, crit.join(';'), ouvert ? 'OUI' : 'NON']]);
   if (req.regles !== undefined) onglet_(ONGLETS.JEUX).getRange(jeu.ligne, 8, 1, 1).setValues([[txt_(req.regles)]]);
+  oublier_();
   return etatMC_();
 }
 
@@ -422,6 +447,7 @@ function jeuSupprimer_(req) {
   if (!jeu) throw new Error('Jeu introuvable.');
   if (notes_().some(function (n) { return n.jeu === jeu.id; })) throw new Error('Ce jeu a déjà des notes : fermez-le plutôt que de le supprimer.');
   onglet_(ONGLETS.JEUX).deleteRow(jeu.ligne);
+  oublier_();
   return etatMC_();
 }
 

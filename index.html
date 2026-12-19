@@ -154,6 +154,37 @@ textarea{width:100%;min-height:80px;padding:10px 14px;border-radius:12px;border:
 .ecran .pleinbtn{position:absolute;top:2.5cqmin;right:2.5cqmin;z-index:2;font:600 2.2cqmin Inter,sans-serif;color:#f6f1e1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:1cqmin 2.2cqmin;cursor:pointer}
 .ecran .retour{position:absolute;top:2.5cqmin;left:2.5cqmin;z-index:2;font:600 2.2cqmin Inter,sans-serif;color:#f6f1e1;opacity:.6;text-decoration:none}
 .ecran:fullscreen .pleinbtn,.ecran:fullscreen .retour{display:none}
+.mc{max-width:620px;margin:0 auto}
+.prog-mc{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px}
+.prog-mc li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-weight:600}
+.prog-mc li.fait{opacity:.55}.prog-mc li.cur{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 18%,transparent)}
+.prog-mc .pt{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--line);font-size:14px}
+.prog-mc li.fait .pt{background:var(--ok);color:#fff}.prog-mc li.cur .pt{background:var(--red);color:#fff}
+.prog-mc .nm{flex:1}
+.lienbtn{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:14px;min-height:36px;padding:0 6px;cursor:pointer}
+.lienbtn.rouge{color:var(--red)}.lienbtn[disabled]{opacity:.35;cursor:default}
+.action{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:22px 20px;display:grid;gap:14px}
+.action h2{font-size:clamp(30px,7vw,40px)}.action>p{margin:0}
+.etat{font-size:14px;font-weight:700;color:var(--ok);margin:0!important}.etat.alerte{color:var(--red)}
+.gros{width:100%;min-height:76px;border-radius:18px;background:var(--red);color:#fff;font-size:21px;font-weight:700;padding:10px 16px;line-height:1.25}
+.gros.bleu{background:#17496F}.gros.vert{background:#1d7a4e}.gros.rouge{background:var(--red)}
+.gros.confirme,.btn.confirme{background:#b45309;color:#fff}
+.gros[disabled]{opacity:.7}
+.aide{font-size:14px;color:var(--mute);margin:0}
+.dire{margin:0;padding:12px 14px;border-left:4px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);border-radius:0 12px 12px 0;font-size:17px;font-style:italic}
+.dire span{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:2px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats div{background:var(--bg);border-radius:14px;padding:12px;text-align:center}
+.stats b{display:block;font-family:"DM Serif Display",serif;font-size:38px;font-weight:400;line-height:1}
+.stats span{font-size:13px;color:var(--mute)}
+.jures-mc{display:flex;flex-wrap:wrap;gap:6px}.jures-mc span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--line)}
+.jures-mc span.ok{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);font-weight:600}
+.egal-txt{font-size:18px}.mini{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.secret{margin:0;font-size:15px;padding:10px 12px;border-radius:12px;background:var(--bg)}
+.points{display:flex;gap:6px;justify-content:center}.points i{width:10px;height:10px;border-radius:50%;background:var(--line)}.points i.on{background:var(--red)}
+.prep{margin-top:22px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:4px 16px}
+.prep>summary{font-weight:700;min-height:52px}.prep-in{padding-bottom:16px}.prep h3{font-size:22px;margin:18px 0 6px}
+.liste-jeux{padding-left:20px;margin:0 0 10px}.liste-jeux li{margin:6px 0}
 .apercu{aspect-ratio:16/9;border-radius:14px;margin:4px 0 6px}
 .etapes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .etapes button{width:100%;min-height:46px;text-align:left;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);display:flex;justify-content:space-between;gap:10px}
@@ -290,123 +321,186 @@ async function rafraichirJury(){
   try{const d=await appel({action:'init'});const avant=JSON.stringify(J.init);J.init=d;if(JSON.stringify(d)!==avant&&document.activeElement?.id!=='q')vueJury()}catch(e){}
 }
 
-/* =================== MAÎTRE DE CÉRÉMONIE =================== */
-const M={code:null,etat:null,onglet:'suivi',edit:null};
+/* =================== MAÎTRE DE CÉRÉMONIE (mode cérémonie guidé) =================== */
+const M={code:null,etat:null,choix:null,occupe:false,envoi:Promise.resolve()};
 
 async function mc(){
-  $('#sous-titre').textContent='Espace maître de cérémonie';
+  $('#sous-titre').textContent='Maître de cérémonie';
   const c=store.get('awards-mc');
-  if(c){try{M.code=c;M.etat=await appel({action:'mc_etat',code:c});return vueMC()}catch(e){store.del('awards-mc')}}
-  app.innerHTML=`<div class="panel login"><h2>Maître de cérémonie</h2><p class="muted" style="margin:0">Cet espace affiche toutes les notes. Ne le projetez pas avant la révélation.</p>
+  if(c){app.innerHTML='<p class="muted">Chargement…</p>';try{M.code=c;M.etat=await appel({action:'mc_etat',code:c});return vueMC()}catch(e){store.del('awards-mc')}}
+  app.innerHTML=`<div class="panel login"><h2>Maître de cérémonie</h2><p class="muted" style="margin:0">Cet espace montre toutes les notes : gardez-le sur votre téléphone, ne le projetez pas.</p>
     <label>Code maître de cérémonie<input id="code" type="password" inputmode="numeric" autocomplete="off"></label>
     <p class="err" id="err" role="alert"></p><button class="btn" id="go">Entrer</button>
     <a href="#" class="muted">← Retour à l'accueil</a></div>`;
-  const go=async()=>{const code=$('#code').value.trim();$('#go').disabled=true;
-    try{M.etat=await appel({action:'mc_etat',code});M.code=code;store.set('awards-mc',code);vueMC()}catch(e){$('#err').textContent=e.message;$('#go').disabled=false}};
+  const go=async()=>{const code=$('#code').value.trim();$('#go').disabled=true;$('#go').textContent='Vérification…';
+    try{M.etat=await appel({action:'mc_etat',code});M.code=code;store.set('awards-mc',code);vueMC()}catch(e){$('#err').textContent=e.message;$('#go').disabled=false;$('#go').textContent='Entrer'}};
   $('#go').onclick=go;$('#code').onkeydown=e=>{if(e.key==='Enter')go()};
 }
 
-async function actionMC(req){
-  try{M.etat=await appel({...req,code:M.code});vueMC();return true}catch(e){toast(e.message);return false}
-}
-
-function vueMC(){
-  const O=[['suivi','Suivi des notes'],['reveal','Révélation'],['jeux','Jeux'],['jures','Jurés']];
-  app.innerHTML=`<div class="bar"><span class="muted">Mise à jour automatique toutes les 15 s</span><button class="petit" id="out">Se déconnecter</button></div>
-  <nav class="onglets">${O.map(([k,l])=>`<button data-o="${k}" aria-pressed="${M.onglet===k}">${l}</button>`).join('')}</nav><div id="corps"></div>`;
-  $('#out').onclick=()=>{store.del('awards-mc');M.code=null;mc()};
-  app.querySelectorAll('.onglets button').forEach(b=>b.onclick=()=>{M.onglet=b.dataset.o;M.edit=null;vueMC()});
-  ({suivi:ongletSuivi,jeux:ongletJeux,reveal:ongletReveal,jures:ongletJures})[M.onglet]();
-}
-
-function ongletSuivi(){
-  const {jeux,jures,resultats,convives}=M.etat;
-  const nbConv=n=>convives.filter(c=>cle(c.nom)!==cle(n)).length;
-  $('#corps').innerHTML=!jeux.length?`<div class="carte vide">Aucun jeu. Créez-en un dans l'onglet Jeux.</div>`:`<div class="grille">${jeux.map(j=>{
-    const R=resultats[j.id]||[];
-    const parJure=jures.map(x=>({nom:x.nom,n:R.filter(r=>r.jures.some(y=>cle(y)===cle(x.nom))).length}));
-    const inc=R.filter(r=>r.nb<r.attendu);
-    return `<div class="carte"><div class="ligne"><h3>${j.parent?'⚖ ':''}${esc(j.nom)}</h3><span><span class="badge ${j.ouvert?'on':'off'}">${j.ouvert?'Votes ouverts':'Votes clos'}</span> <button class="petit" data-t="${esc(j.id)}">${j.ouvert?'Clore les votes':'Rouvrir'}</button></span></div>
-      ${j.parent?`<p class="muted" style="margin:6px 0 0">Départage de « ${esc(nomJeu(j.parent))} » entre ${j.candidats.map(esc).join(', ')}</p>`:''}
-      <p class="muted" style="margin:6px 0 4px">${R.length} convive${R.length>1?'s':''} noté${R.length>1?'s':''} · ${R.length-inc.length} complet${R.length-inc.length>1?'s':''}</p>
-      ${parJure.map(p=>`<div class="jr"><span>${esc(p.nom)}</span><div class="track"><i style="width:${R.length?p.n/R.length*100:0}%"></i></div><span>${p.n}</span></div>`).join('')}
-      ${inc.length?`<p class="manque"><b>Notes manquantes :</b> ${inc.map(r=>esc(r.convive)+' ('+jures.filter(x=>cle(x.nom)!==cle(r.convive)&&!r.jures.some(y=>cle(y)===cle(x.nom))).map(x=>esc(x.nom)).join(', ')+')').join(' · ')}</p>`:''}
-      ${blocEgalites(j.id)}
-      <details><summary>Classement provisoire (ne pas projeter)</summary>${tableau(j,R)}</details></div>`}).join('')}
-      <div class="carte" style="border:2px solid #17496F"><h3>★ Classement de la soirée</h3><p class="muted" style="margin:6px 0 0">Pour la grande révélation : cumul des scores de chaque jeu, ramenés sur 20 (les jeux de départage ne comptent pas).</p>
-      ${blocEgalites('GLOBAL')}<details><summary>Classement provisoire (ne pas projeter)</summary>${tableau({id:'GLOBAL',criteres:[]},resultats.GLOBAL||[])}</details></div></div>
-      <p class="muted">La barre de chaque juré compare ses notes au nombre de convives déjà notés par au moins un juré.</p>`;
-  $('#corps').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const j=jeux.find(x=>x.id===b.dataset.t);actionMC({action:'mc_jeu_modifier',id:j.id,ouvert:!j.ouvert})});
-  brancherEgalites($('#corps'));
+// Appel serveur avec bouton « Un instant… » (pas de double clic possible)
+async function actionMC(req,bouton){
+  if(M.occupe)return false;M.occupe=true;
+  if(bouton){bouton.disabled=true;bouton.dataset.t=bouton.innerHTML;bouton.innerHTML='Un instant…'}
+  try{await M.envoi;const d=await appel({...req,code:M.code});if(d.jeux)M.etat=d;else if(d.regie)M.etat.regie=d.regie;M.occupe=false;vueMC();return true}
+  catch(e){M.occupe=false;toast(e.message);if(bouton){bouton.disabled=false;bouton.innerHTML=bouton.dataset.t}return false}
 }
 
 const sc=(v,max,u)=>max?`${fmt(v)} / ${max}`:`${fmt(v)} ${u||'pts'}`;
+const nomJeu=id=>id==='GLOBAL'?'La grande révélation':(M.etat.jeux.find(j=>j.id===id)||{}).nom||'';
+const placeTxt=r=>r===1?'1re place':r+'e place';
+
+function programme(){
+  const E=M.etat,faits=E.regie.faits||[];
+  return E.jeux.filter(j=>!j.parent).map(j=>({id:j.id,nom:j.nom,jeu:j,fait:faits.includes(j.id)}))
+    .concat([{id:'GLOBAL',nom:'★ La grande révélation',global:true,fait:faits.includes('GLOBAL')}]);
+}
+function courant(){
+  const P=programme(),R=M.etat.regie;
+  if(R.jeu&&R.etape>=0&&!(R.faits||[]).includes(R.jeu)){const p=P.find(x=>x.id===R.jeu);if(p)return p}
+  if(M.choix){const p=P.find(x=>x.id===M.choix&&!x.fait);if(p)return p}
+  return P.find(x=>!x.fait)||null;
+}
+// Ce que doit faire le maître de cérémonie maintenant
+function situation(c){
+  const E=M.etat,R=E.regie;
+  if(!c)return{t:'fin'};
+  if(R.jeu===c.id&&R.etape>=0)return{t:'revele'};
+  const tb=E.jeux.find(j=>j.parent===c.id&&j.ouvert);
+  if(tb)return{t:'departage',tb};
+  const eg=(E.egalites||{})[c.id]||[];
+  const ferme=c.global||!c.jeu.ouvert;
+  if(ferme&&eg.length)return{t:'egalite',eg:eg[0]};
+  if(c.global)return{t:'global'};
+  return{t:c.jeu.ouvert?'votes':'pret'};
+}
+
+function vueMC(){
+  if(!M.etat)return;
+  const P=programme(),c=courant(),S=situation(c),R=M.etat.regie;
+  const enCours=S.t==='revele';
+  app.innerHTML=`<div class="mc">
+  <ol class="prog-mc" aria-label="Programme de la soirée">${P.map(p=>`<li class="${p.fait?'fait':c&&p.id===c.id?'cur':''}">
+     <span class="pt">${p.fait?'✓':c&&p.id===c.id?'●':''}</span><span class="nm">${esc(p.nom)}</span>
+     ${!p.fait&&c&&p.id!==c.id&&!enCours?`<button class="lienbtn" data-choix="${esc(p.id)}">Faire maintenant</button>`:''}</li>`).join('')}</ol>
+  <section class="action" id="action">${blocAction(c,S)}</section>
+  ${prepHTML()}
+  <p class="muted" style="text-align:center;font-size:14px;margin-top:18px"><button class="lienbtn" id="out">Se déconnecter</button></p></div>`;
+  brancherAction(c,S);
+  app.querySelectorAll('[data-choix]').forEach(b=>b.onclick=()=>{M.choix=b.dataset.choix;vueMC()});
+  $('#out').onclick=()=>{store.del('awards-mc');M.code=null;M.etat=null;mc()};
+  brancherPrep();
+}
+
+function statsVotes(id){
+  const R=M.etat.resultats[id]||[],J=M.etat.jures;
+  const nb=R.reduce((a,r)=>a+r.nb,0);
+  return `<div class="stats"><div><b>${R.length}</b><span>convive${R.length>1?'s':''} noté${R.length>1?'s':''}</span></div><div><b>${nb}</b><span>note${nb>1?'s':''} reçue${nb>1?'s':''}</span></div></div>
+   <div class="jures-mc">${J.map(j=>{const n=R.filter(r=>r.jures.some(x=>cle(x)===cle(j.nom))).length;return `<span class="${n?'ok':''}">${esc(j.nom)} : ${n}</span>`}).join('')}</div>`;
+}
+const dire=t=>`<p class="dire"><span>À dire au micro</span>« ${t} »</p>`;
+
+function blocAction(c,S){
+  if(S.t==='fin')return `<h2>🎉 Cérémonie terminée</h2><p>Tous les jeux et la grande révélation ont été révélés. Merci et bonne fin de soirée !</p>`;
+  if(S.t==='votes')return `<p class="etat">Jeu en cours · les jurés notent</p><h2>${esc(c.nom)}</h2>
+    ${dire(`Chers jurés, à vos téléphones : notez les participants de « ${esc(c.nom)} » !`)}
+    ${statsVotes(c.id)}
+    <button class="gros" id="b-fin">🔒 Fin des votes → résultats</button>
+    <p class="aide">Appuyez quand le jeu est fini et que les jurés ont noté. Les votes de ce jeu se ferment et le titre s'affiche sur l'écran.</p>`;
+  if(S.t==='pret')return `<p class="etat">Votes terminés</p><h2>${esc(c.nom)}</h2>${statsVotes(c.id)}
+    <button class="gros" id="b-fin">▶ Commencer la révélation</button>`;
+  if(S.t==='global')return `<p class="etat">Dernière étape</p><h2>La grande révélation</h2>
+    ${dire('Et maintenant, le moment que vous attendez tous : le grand gagnant de la soirée !')}
+    <button class="gros bleu" id="b-fin">★ Lancer la grande révélation</button>
+    <p class="aide">L'écran passe sur fond bleu. Le score de chacun = le cumul de ses notes sur 20 dans tous les jeux.</p>`;
+  if(S.t==='egalite'){const e=S.eg;return `<p class="etat alerte">Égalité !</p><h2>${esc(c.nom)}</h2>
+    <p class="egal-txt"><b>${e.noms.map(esc).join(' et ')}</b> sont à égalité pour la <b>${placeTxt(e.rang)}</b>.</p>
+    ${dire(`Égalité parfaite ! ${e.noms.join(' et ')}, venez nous départager avec un petit défi !`)}
+    <p class="aide">Choisissez un défi rapide (danse, pose, applaudimètre…). Les jurés noteront seulement ces personnes, de 1 à 5.</p>
+    <label class="mini">Défi (facultatif)<input type="text" id="defi" placeholder="Ex. : 30 secondes de danse"></label>
+    <button class="gros rouge" id="b-dep">⚖ Lancer le départage</button>`}
+  if(S.t==='departage')return `<p class="etat alerte">Départage en cours</p><h2>${esc(S.tb.nom)}</h2>
+    <p class="egal-txt">Entre <b>${S.tb.candidats.map(esc).join(' et ')}</b>${S.tb.regles?` · ${esc(S.tb.regles)}`:''}</p>
+    ${dire('Jurés, notez le départage sur vos téléphones !')}
+    ${statsVotes(S.tb.id)}
+    <button class="gros" id="b-fin">🔒 Fin du départage → résultats</button>`;
+  // révélation
+  const R=M.etat.regie,E=R.etapes||[],i=R.etape,e=E[i],suiv=E[i+1];
+  const cur=e?{...e,jeu:R.info.nom,criteres:R.info.criteres,regles:R.info.regles,global:R.info.global}:{t:'attente'};
+  const P=programme(),idx=P.findIndex(p=>p.id===c.id),apres=P.slice(idx+1).find(p=>!p.fait);
+  const lb=suiv?(suiv.t==='intro'?'Afficher le titre':suiv.t==='suspense'?`Suspense : ${placeTxt(suiv.rang)}`:suiv.t==='place'?`Montrer la ${placeTxt(suiv.rang)}`:'Afficher le podium'):null;
+  const phrase=!e?'':e.t==='intro'?`Place aux résultats de « ${R.info.nom} » !`:e.t==='suspense'?`Et à la ${placeTxt(e.rang)}… roulement de tambour…`:e.t==='place'?`${e.noms.join(' et ')} ! Un grand bravo !`:'Applaudissons notre podium !';
+  return `<p class="etat">Révélation en cours · étape ${i+1} sur ${E.length}</p><h2>${esc(R.info.nom||c.nom)}</h2>
+    <div class="ecran apercu ${cur.global?'bleu':''}" aria-label="Ce que voit la salle"><div class="in">${sceneHTML(cur)}</div></div>
+    <p class="aide" style="margin-top:4px">↑ Ce que voit la salle en ce moment</p>
+    ${phrase?dire(esc(phrase)):''}
+    ${e&&e.t==='suspense'?`<p class="secret">🤫 À révéler : <b>${esc((suiv&&suiv.noms||[]).join(' & '))}</b></p>`:''}
+    ${lb?`<button class="gros" id="b-suiv">▶ ${esc(lb)}</button>`
+       :`<button class="gros vert" id="b-term">✓ ${apres?`Terminé · passer à « ${esc(apres.nom.replace('★ ',''))} »`:'Terminer la cérémonie'}</button>`}
+    <div class="points">${E.map((x,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</div>
+    <button class="lienbtn" id="b-prec" ${i<=0?'disabled':''}>◀ Revenir d'une étape</button>`;
+}
+
+// Avancer : l'écran du téléphone change tout de suite, l'envoi part en arrière-plan
+function aller(k){
+  const R=M.etat.regie;if(k<0||k>=(R.etapes||[]).length)return;
+  R.etape=k;vueMC();
+  M.envoi=M.envoi.then(()=>appel({action:'mc_regie',op:'aller',etape:k,code:M.code})).catch(e=>toast('Réseau lent, nouvel essai… '+e.message));
+}
+
+let confirmT;
+function brancherAction(c,S){
+  const b=id=>document.getElementById(id);
+  if(b('b-fin'))b('b-fin').onclick=()=>{
+    const btn=b('b-fin');
+    if(S.t==='votes'||S.t==='departage'){ // confirmation en 2 temps, sans fenêtre
+      if(!btn.dataset.ok){btn.dataset.ok=1;btn.classList.add('confirme');btn.innerHTML='Sûr ? Les jurés ne pourront plus noter · Appuyez encore';clearTimeout(confirmT);confirmT=setTimeout(()=>{if(btn.isConnected){delete btn.dataset.ok;btn.classList.remove('confirme');btn.innerHTML=S.t==='votes'?'🔒 Fin des votes → résultats':'🔒 Fin du départage → résultats'}},5000);return}
+    }
+    M.choix=null;actionMC({action:'mc_regie',op:'lancer',jeu:c.id},btn);
+  };
+  if(b('b-dep'))b('b-dep').onclick=()=>actionMC({action:'mc_departage',parent:c.id,rang:S.eg.rang,regles:(b('defi')?.value||'').trim(),criteres:['Performance']},b('b-dep')).then(ok=>ok&&toast('Départage ouvert : les jurés le voient déjà'));
+  if(b('b-suiv'))b('b-suiv').onclick=()=>aller(M.etat.regie.etape+1);
+  if(b('b-prec'))b('b-prec').onclick=()=>aller(M.etat.regie.etape-1);
+  if(b('b-term'))b('b-term').onclick=()=>{M.choix=null;actionMC({action:'mc_regie',op:'finir'},b('b-term'))};
+}
+addEventListener('keydown',e=>{if(location.hash!=='#mc'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
+  if(e.key==='ArrowRight'||e.key===' '){const s=$('#b-suiv');if(s){e.preventDefault();s.click()}}
+  if(e.key==='ArrowLeft'){const p=$('#b-prec');if(p&&!p.disabled){e.preventDefault();p.click()}}});
+
+/* ---------- Préparation (avant la soirée), repliée ---------- */
 function tableau(j,R){
   if(!R.length)return '<p class="muted">Pas encore de note.</p>';
   const g=j.id==='GLOBAL';
-  return `<div class="scroll"><table><thead><tr><th>Rang</th><th>Convive</th><th class="n">${g?'Points':'Moyenne'}</th>${g?'<th class="n">Jeux</th>':j.criteres.map(c=>`<th class="n">${esc(c)}</th>`).join('')+'<th class="n">Jurés</th>'}</tr></thead><tbody>
-  ${R.map(r=>`<tr><td>${r.rang}${R.filter(x=>x.rang===r.rang).length>1?' ex æquo':''}</td><td>${esc(r.convive)}${r.departage?`<br><small class="muted">départagé : ${esc(r.departage)}${r.scoreDepartage!=null?' ('+fmt(r.scoreDepartage)+'/'+r.maxDepartage+')':''}</small>`:''}</td><td class="n"><b>${sc(r.moyenne,r.max,r.unite)}</b></td>${g?`<td class="n">${r.nbJeux}</td>`:r.parCritere.map(x=>`<td class="n">${fmt(x)}</td>`).join('')+`<td class="n">${r.nb}/${r.attendu}</td>`}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table><thead><tr><th>Rang</th><th>Convive</th><th class="n">${g?'Points':'Moyenne'}</th><th class="n">${g?'Jeux':'Jurés'}</th></tr></thead><tbody>
+  ${R.map(r=>`<tr><td>${r.rang}${R.filter(x=>x.rang===r.rang).length>1?' ex æquo':''}</td><td>${esc(r.convive)}${r.departage?`<br><small class="muted">départagé</small>`:''}</td><td class="n"><b>${sc(r.moyenne,r.max,r.unite)}</b></td><td class="n">${g?r.nbJeux:r.nb+'/'+r.attendu}</td></tr>`).join('')}</tbody></table></div>`;
 }
-
-/* ---------- Égalités : création d'un jeu de départage ---------- */
-const nomJeu=id=>id==='GLOBAL'?'La grande révélation':(M.etat.jeux.find(j=>j.id===id)||{}).nom||'';
-function blocEgalites(id){
-  const E=(M.etat.egalites||{})[id]||[];
-  return E.map(e=>`<div class="egal" data-p="${esc(id)}" data-r="${e.rang}"><p style="margin:0"><b>Égalité à la ${e.rang===1?'1re':e.rang+'e'} place</b> entre ${e.noms.map(esc).join(', ')} (${fmt(e.score)}${id==='GLOBAL'?' pts':' de moyenne'}). La révélation de ce jeu est bloquée : choisissez un jeu pour les départager.</p>
-    <div class="actions" style="margin-top:10px;flex:none"><button class="petit rouge fdep">Créer le jeu de départage</button></div></div>`).join('');
+function prepHTML(){
+  const E=M.etat,jeux=E.jeux.filter(j=>!j.parent);
+  return `<details class="prep"><summary>⚙ Préparation (avant la soirée)</summary>
+   <div class="prep-in">
+    <h3>Écran de la salle</h3><p class="muted">Sur l'ordinateur branché à l'écran : ouvrez <b>${esc(location.href.split('#')[0])}</b> → « Écran de révélation » → « Plein écran ». Il suit automatiquement vos boutons.</p>
+    <h3>Les jeux, dans l'ordre de la soirée</h3>
+    <ol class="liste-jeux">${jeux.map(j=>{const nb=(E.resultats[j.id]||[]).length;return `<li><b>${esc(j.nom)}</b><span class="muted"> · ${j.criteres.map(esc).join(', ')}</span>${nb?'':` <button class="lienbtn rouge" data-sup="${esc(j.id)}">Supprimer</button>`}</li>`}).join('')}</ol>
+    <div class="form"><input type="text" id="nnom" placeholder="Nom du nouveau jeu (ex. Meilleur karaoké)" aria-label="Nom du nouveau jeu">
+     <input type="text" id="ncrit" placeholder="Critères séparés par des virgules (ex. Voix, Ambiance)" aria-label="Critères">
+     <button class="btn" id="b-ajout">+ Ajouter ce jeu</button></div>
+    <h3>Codes des jurés</h3><table><tbody>${E.jures.map(j=>`<tr><td>${esc(j.nom)}</td><td class="n"><b>${esc(j.pin)}</b></td></tr>`).join('')}</tbody></table>
+    <p class="muted">Pour les changer : onglet « Jurés » du Google Sheet.</p>
+    <h3>Classements détaillés (ne pas projeter)</h3>
+    ${jeux.map(j=>`<details><summary>${esc(j.nom)}</summary>${tableau(j,E.resultats[j.id]||[])}</details>`).join('')}
+    <details><summary>★ Classement de la soirée</summary>${tableau({id:'GLOBAL'},E.resultats.GLOBAL||[])}</details>
+    <h3>Après la répétition</h3><p class="muted">Efface toutes les notes et les départages, rouvre les jeux et remet la cérémonie au début.</p>
+    <button class="btn alt" id="b-raz">Effacer les notes de la répétition</button>
+   </div></details>`;
 }
-function brancherEgalites(root){
-  root.querySelectorAll('.fdep').forEach(b=>b.onclick=()=>{
-    const box=b.closest('.egal'),id=box.dataset.p,rang=+box.dataset.r;
-    box.innerHTML=`<div class="form"><p style="margin:0"><b>Nouveau jeu de départage</b> — seuls les ex æquo pourront être notés.</p>
-      <input type="text" class="dnom" value="${esc('Départage — '+nomJeu(id))}" aria-label="Nom du jeu de départage">
-      <textarea class="dreg" placeholder="Règles du jeu (ex. 30 secondes de défilé, le public applaudit…)" aria-label="Règles du jeu"></textarea>
-      <div class="crits">${['Performance'].map((x,i)=>`<div><input type="text" class="cr" value="${esc(x)}" placeholder="Critère ${i+1}" aria-label="Critère ${i+1}"></div>`).join('')}</div>
-      <div class="actions"><button class="petit ajout2" type="button">+ Critère</button><button class="btn dgo">Créer et ouvrir les votes</button></div></div>`;
-    box.querySelector('.ajout2').onclick=()=>{const c=box.querySelector('.crits');if(c.children.length>=6)return;c.insertAdjacentHTML('beforeend',`<div><input type="text" class="cr" placeholder="Critère ${c.children.length+1}" aria-label="Critère"></div>`)};
-    box.querySelector('.dgo').onclick=async()=>{const crit=[...box.querySelectorAll('.cr')].map(i=>i.value.trim()).filter(Boolean);
-      if(await actionMC({action:'mc_departage',parent:id,rang,nom:box.querySelector('.dnom').value,regles:box.querySelector('.dreg').value,criteres:crit}))toast('Jeu de départage créé : les jurés le voient déjà')};
-  });
-}
-
-function ongletJeux(){
-  const {jeux,resultats}=M.etat;
-  const champs=(c,fixe)=>c.map((x,i)=>`<div><input type="text" class="cr" value="${esc(x)}" placeholder="Critère ${i+1}" aria-label="Critère ${i+1}">${fixe?'':'<button class="petit rouge suppr" type="button" aria-label="Retirer ce critère">✕</button>'}</div>`).join('');
-  $('#corps').innerHTML=`<div class="grille">
-    <div class="carte"><h3>Nouveau jeu</h3><div class="form" id="nouv" style="margin-top:12px">
-      <input type="text" id="nnom" placeholder="Nom du jeu (ex. Meilleur karaoké)" aria-label="Nom du jeu">
-      <textarea id="nreg" placeholder="Règles du jeu (facultatif, affichées aux jurés et sur l'écran)" aria-label="Règles du jeu"></textarea>
-      <p class="muted" style="margin:4px 0 0">Critères, chacun noté de 1 à 5 (6 maximum)</p>
-      <div class="crits">${champs(['','','',''])}</div>
-      <div class="actions"><button class="petit ajout" type="button">+ Ajouter un critère</button><button class="btn" id="creer">Créer et ouvrir les votes</button></div></div></div>
-    ${jeux.map(j=>{const nb=(resultats[j.id]||[]).length;const ed=M.edit===j.id;
-      return `<div class="carte" data-id="${esc(j.id)}">${ed?`<div class="form"><input type="text" class="enom" value="${esc(j.nom)}" aria-label="Nom du jeu"><textarea class="ereg" aria-label="Règles du jeu" placeholder="Règles du jeu">${esc(j.regles||'')}</textarea><div class="crits">${champs(j.criteres,nb>0)}</div>
-        ${nb?'<p class="muted" style="margin:0">Des notes existent : vous pouvez renommer les critères, pas en changer le nombre.</p>':''}
-        <div class="actions">${nb?'':'<button class="petit ajout" type="button">+ Critère</button>'}<button class="btn alt annul">Annuler</button><button class="btn sauve">Enregistrer</button></div></div>`
-      :`<div class="ligne"><h3>${j.parent?'⚖ ':''}${esc(j.nom)}</h3><span class="badge ${j.ouvert?'on':'off'}">${j.ouvert?'Votes ouverts':'Votes clos'}</span></div>
-        ${j.parent?`<p class="crit" style="margin-bottom:0">Départage de « ${esc(nomJeu(j.parent))} » entre ${j.candidats.map(esc).join(', ')}</p>`:''}${j.regles?`<p class="crit" style="margin-bottom:0">Règles : ${esc(j.regles)}</p>`:''}
-        <p class="crit">${j.criteres.map(esc).join(' · ')} — ${nb} convive${nb>1?'s':''} noté${nb>1?'s':''}</p>
-        <div class="actions" style="flex:none"><button class="petit tog">${j.ouvert?'Clore les votes':'Rouvrir les votes'}</button><button class="petit mod">Modifier</button>${nb?'':'<button class="petit rouge sup">Supprimer</button>'}</div>`}</div>`}).join('')}</div>`;
-  const C=$('#corps');
-  const lireCrits=box=>[...box.querySelectorAll('.cr')].map(i=>i.value.trim()).filter(Boolean);
-  C.querySelectorAll('.crits').forEach(box=>{
-    box.addEventListener('click',e=>{if(e.target.classList.contains('suppr')&&box.children.length>1)e.target.parentElement.remove()});
-  });
-  C.querySelectorAll('.ajout').forEach(b=>b.onclick=()=>{const box=b.closest('.form').querySelector('.crits');if(box.children.length>=6)return toast('6 critères maximum');box.insertAdjacentHTML('beforeend',champs(['']));box.lastElementChild.querySelector('input').focus()});
-  $('#creer').onclick=async()=>{const nom=$('#nnom').value.trim();if(!nom)return toast('Donnez un nom au jeu');$('#creer').disabled=true;if(await actionMC({action:'mc_jeu_ajouter',nom,regles:$('#nreg').value,criteres:lireCrits($('#nouv'))}))toast('Jeu créé, les jurés le voient déjà');else $('#creer').disabled=false};
-  C.querySelectorAll('[data-id]').forEach(card=>{const id=card.dataset.id,j=jeux.find(x=>x.id===id),q=s=>card.querySelector(s);
-    if(q('.tog'))q('.tog').onclick=()=>actionMC({action:'mc_jeu_modifier',id,ouvert:!j.ouvert});
-    if(q('.mod'))q('.mod').onclick=()=>{M.edit=id;ongletJeux()};
-    if(q('.sup'))q('.sup').onclick=()=>{q('.sup').textContent='Confirmer la suppression';q('.sup').onclick=()=>actionMC({action:'mc_jeu_supprimer',id})};
-    if(q('.annul'))q('.annul').onclick=()=>{M.edit=null;ongletJeux()};
-    if(q('.sauve'))q('.sauve').onclick=async()=>{if(await actionMC({action:'mc_jeu_modifier',id,nom:q('.enom').value,regles:q('.ereg').value,criteres:lireCrits(card)})){M.edit=null;vueMC()}};
-  });
-}
-
-function ongletJures(){
-  $('#corps').innerHTML=`<div class="carte"><h3>Codes des jurés</h3><p class="muted">Donnez à chaque juré son prénom et son code PIN, en privé. Pour changer un code, modifiez l'onglet « Jurés » du Google Sheet.</p>
-  <table><thead><tr><th>Juré</th><th class="n">PIN</th></tr></thead><tbody>${M.etat.jures.map(j=>`<tr><td>${esc(j.nom)}</td><td class="n"><b>${esc(j.pin)}</b></td></tr>`).join('')}</tbody></table>
-  <p class="muted" style="margin-bottom:0">Lien unique à partager (les jurés choisissent l'entrée « Jury ») : <b>${esc(location.href.split('#')[0])}</b></p></div>`;
+function brancherPrep(){
+  const d=app.querySelector('details.prep');if(!d)return;
+  d.open=!!M.prepOuvert;d.ontoggle=()=>{M.prepOuvert=d.open};
+  app.querySelectorAll('[data-sup]').forEach(b=>b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer la suppression';return}actionMC({action:'mc_jeu_supprimer',id:b.dataset.sup},b)});
+  $('#b-ajout').onclick=()=>{const nom=$('#nnom').value.trim();if(!nom)return toast('Donnez un nom au jeu');
+    const crit=$('#ncrit').value.split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+    actionMC({action:'mc_jeu_ajouter',nom,criteres:crit.length?crit:['Note globale']},$('#b-ajout')).then(ok=>ok&&toast('Jeu ajouté : les jurés le voient déjà'))};
+  const raz=$('#b-raz');raz.onclick=()=>{if(!raz.dataset.ok){raz.dataset.ok=1;raz.textContent='Sûr ? Toutes les notes seront effacées · Appuyez encore';raz.classList.add('confirme');return}
+    M.choix=null;actionMC({action:'mc_effacer_repetition'},raz).then(ok=>ok&&toast('Tout est remis à zéro'))};
 }
 
 /* ---------- Rendu d'un écran de révélation (page #ecran et aperçu MC) ---------- */
@@ -438,43 +532,6 @@ function ecran(){
   tic();setInterval(tic,1500);
 }
 
-/* ---------- Régie de la révélation (espace MC) ---------- */
-function ongletReveal(){
-  const {jeux,resultats,regie}=M.etat;
-  const lien=location.href.split('#')[0]+'#ecran';
-  const jeu=regie.jeu==='GLOBAL'?{id:'GLOBAL',nom:'La grande révélation',criteres:[],global:true}:jeux.find(j=>j.id===regie.jeu);
-  const E=regie.etapes||[],i=regie.etape;
-  const cur=jeu&&i>=0&&E[i]?{...E[i],jeu:jeu.nom,criteres:jeu.criteres,regles:jeu.regles,global:!!jeu.global}:{t:'attente'};
-  M.sel=M.sel||regie.jeu||jeux[0]?.id;
-  $('#corps').innerHTML=`<div class="grille">
-   <div class="carte form"><h3>1. L'écran de révélation</h3>
-    <p class="muted" style="margin:0">Sur l'ordinateur relié à l'écran de la salle : ouvrez le lien, choisissez « Écran de révélation », puis « Plein écran ». Il affiche uniquement ce que vous déclenchez ici.</p>
-    <p class="lien" style="margin:0">${esc(lien)}</p>
-    <div class="actions" style="flex:none"><a class="petit" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="#ecran" target="_blank" rel="noopener">Ouvrir l'écran</a><button class="petit" id="copier">Copier le lien</button></div></div>
-   <div class="carte form"><h3>2. Choisir le jeu</h3>
-    <select id="rj" aria-label="Jeu à révéler">${jeux.map(j=>`<option value="${esc(j.id)}" ${j.id===M.sel?'selected':''}>${j.parent?'⚖ ':''}${esc(j.nom)} — ${(resultats[j.id]||[]).length} noté(s)${j.ouvert?' · votes ouverts':''}${(M.etat.egalites[j.id]||[]).length?' · ÉGALITÉ':''}</option>`).join('')}<option value="GLOBAL" ${M.sel==='GLOBAL'?'selected':''}>★ La grande révélation — gagnant de la soirée${(M.etat.egalites.GLOBAL||[]).length?' · ÉGALITÉ':''}</option></select>
-    <p class="muted" style="margin:0">Ordre conseillé : chaque jeu (ex. Tenue, puis Secret Santa), puis la grande révélation sur fond bleu Ecobank. Préparer un jeu ferme ses votes.</p>
-    ${blocEgalites(M.sel)}
-    <button class="btn" id="lancer" ${(M.etat.egalites[M.sel]||[]).length?'disabled':''}>${(M.etat.egalites[M.sel]||[]).length?'Égalité à départager d\'abord':'Préparer sur l\'écran'}</button></div>
-   <div class="carte form"><div class="ligne"><h3>3. Piloter</h3><span class="badge on">${jeu?esc(jeu.nom):'Écran d\'attente'}</span></div>
-    <div class="ecran apercu ${cur.global?'bleu':''}" aria-label="Aperçu de l'écran"><div class="in">${sceneHTML(cur)}</div></div>
-    <p class="muted" style="margin:0">Ce que la salle voit en ce moment. Flèches du clavier ← → aussi possibles.</p>
-    <div class="pilote"><button class="btn alt" id="prec" ${jeu&&i>=0?'':'disabled'}>◀ Retour</button><button class="btn" id="suiv" ${jeu&&i<E.length-1?'':'disabled'}>${!jeu?'Préparez un jeu':i<0?'Afficher le titre':i>=E.length-1?'Terminé':'Révéler : '+esc(libelle(E[i+1]))}</button></div>
-    ${jeu?`<ol class="etapes">${E.map((e,k)=>`<li><button data-k="${k}" ${k===i?'aria-current="step"':''} class="${k<i?'passe':''}"><span>${esc(libelle(e))}</span><span>${e.t==='place'?sc(e.score,e.max,e.unite):''}</span></button></li>`).join('')}</ol>`:''}
-    <button class="petit" id="attente">Revenir à l'écran d'attente</button></div></div>`;
-  const go=req=>actionMC({action:'mc_regie',...req});
-  $('#copier').onclick=async()=>{try{await navigator.clipboard.writeText(lien);toast('Lien copié')}catch(x){toast('Copie impossible : sélectionnez le lien')}};
-  $('#rj').onchange=()=>{M.sel=$('#rj').value;ongletReveal()};
-  brancherEgalites($('#corps'));
-  $('#lancer').onclick=()=>go({op:'lancer',jeu:$('#rj').value}).then(ok=>ok&&toast('Prêt sur l\'écran'));
-  $('#suiv').onclick=()=>go({op:'aller',etape:i+1});
-  $('#prec').onclick=()=>go({op:'aller',etape:i-1});
-  $('#attente').onclick=()=>go({op:'attente'});
-  $('#corps').querySelectorAll('.etapes button').forEach(b=>b.onclick=()=>go({op:'aller',etape:+b.dataset.k}));
-}
-addEventListener('keydown',e=>{if(location.hash!=='#mc'||M.onglet!=='reveal'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
-  if(e.key==='ArrowRight'){e.preventDefault();$('#suiv')?.click()}if(e.key==='ArrowLeft'){e.preventDefault();$('#prec')?.click()}});
-
 function confettis(cv){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const ctx=cv.getContext('2d'),W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight;
@@ -501,8 +558,8 @@ async function route(){couche.innerHTML='';const h=location.hash;const f=documen
   await route();
   if(location.hash==='#ecran')return;
   setInterval(()=>{if(document.hidden)return;
-    if(location.hash==='#mc'){if(M.code&&M.onglet==='suivi'&&!document.querySelector('.egal .form')&&!document.activeElement?.closest('details'))appel({action:'mc_etat',code:M.code}).then(d=>{M.etat=d;if(M.onglet==='suivi'){const o=[...document.querySelectorAll('details')].map(x=>x.open);ongletSuivi();document.querySelectorAll('details').forEach((x,i)=>x.open=!!o[i])}}).catch(()=>{})}
-    else if(location.hash==='#jury')rafraichirJury()},15000);
+    if(location.hash==='#mc'){if(M.code&&M.etat&&!M.occupe&&!document.querySelector('.confirme')&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')){const t=situation(courant()).t;if(t==='votes'||t==='departage'||t==='pret'||t==='global')appel({action:'mc_etat',code:M.code}).then(d=>{if(location.hash!=='#mc'||M.occupe)return;const ch=JSON.stringify(d)!==JSON.stringify(M.etat);M.etat=d;if(ch&&!document.querySelector('.confirme')&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))vueMC()}).catch(()=>{})}}
+    else if(location.hash==='#jury')rafraichirJury()},10000);
   addEventListener('focus',()=>{if(location.hash==='#jury')rafraichirJury()});
 })();
 }
